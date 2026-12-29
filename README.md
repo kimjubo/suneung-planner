@@ -1,6 +1,11 @@
 # suneung-planner
 
-2028학년도 수능(2027년 11월 18일)용 단계별 학습 플래너. 태그 하나로 붙이는 웹 컴포넌트이고 의존성과 빌드 과정이 없다.
+2028학년도 수능(2027년 11월 18일)을 혼자 준비하는 도구 두 가지. 빌드 과정이 없는 웹 컴포넌트다.
+
+- `<suneung-planner>`: 등급 차이로 만드는 47주 계획과 성적 추적
+- `<suneung-game>`: 개념 수업, 문제, 실험, 듣기, 복습, 모의시험이 든 공부 게임 "시장 2층 수능반"
+
+`app.html`은 둘을 합친 페이지다.
 
 ## 화면째 붙이기
 
@@ -54,6 +59,33 @@ weekPlan({
   tar: { k: 1, m: 1, e: 2, s: 2, c: 2 },   // 목표 등급
 }, 0);            // 0~46주차. 0은 2026년 12월 28일이 있는 주
 ```
+
+## 공부 게임
+
+```html
+<script type="module" src="./suneung-planner/game/game.js"></script>
+<suneung-game></suneung-game>
+```
+
+`game/` 폴더와 `core.js`가 함께 있어야 한다. 속성은 `theme`과 `storage-key`(기본값 `suneung28-game`), 저장할 때 `game-change` 이벤트가 난다. 페이지에 붙이기 전에 아래 둘을 바꿔 넣을 수 있다.
+
+```js
+const el = document.createElement('suneung-game');
+el.storage = { load: async () => saved, save: data => {} };
+el.speaker = { speak: async (lines, rate, onLine) => {}, stop() {} };  // lines: [['W', 'Hello.'], ['M', 'Hi.']]
+```
+
+| 과목 | 단원 | 문제 |
+|---|---|---|
+| 수학(대수, 미적분Ⅰ, 확률과 통계) | 13 | 숫자가 바뀌는 문제 틀 71개 |
+| 국어 | 12 | 41 |
+| 영어 | 6 | 25(듣기 6 포함), 낱말 250 |
+| 통합과학 | 10 | 46과 계산 문제, 실험 |
+| 통합사회, 한국사 | 10 | 39와 계산 문제 |
+
+문제와 해설은 모두 AI가 새로 썼고 사람 전문가의 감수는 받지 않았다. 계산 문제의 정답은 `npm test`에서 풀이와 다른 방법(수치 계산, 전수 세기)으로 다시 구해 맞춰 본다. 평가원과 EBS 기출은 저작권 때문에 싣지 않고 공식 페이지로 연결한다. 국어와 영어 지문은 실제 수능보다 짧으므로 기출과 함께 써야 한다.
+
+문학 지문은 저작권이 끝난 작품이다. 그림은 Adobe Firefly로 만들었다. 수식은 KaTeX(MIT, `game/vendor/katex.LICENSE`)로 그린다.
 
 ## 실행과 테스트
 

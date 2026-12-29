@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<title>시장 2층 수능반</title>
+<meta name="claude:search" content="2028학년도 수능을 혼자 준비하는 수험생용 만화풍 공부 게임과 플래너. 동네 어른 여섯이 국어, 수학, 영어, 사회, 과학을 가르치고, 47주 동안 수업과 문제, 물리 실험, 영어 듣기, 모의시험을 진행한다. 틀린 문제는 며칠 뒤 다시 나온다. 옆 칸 플래너에는 등급별 주간 계획과 성적 추적이 있다.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#16161a);--ink:light-dark(#111114,#f1f1f3);--red:light-dark(#c8102e,#ff7484)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans KR","Malgun Gothic",sans-serif;word-break:keep-all}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:0 20px;padding:0 16px;border-bottom:3px solid var(--ink)}
+header a{color:inherit;text-decoration:none;font-weight:700;min-height:48px;display:flex;align-items:center;border-bottom:4px solid transparent}
+header a[aria-current]{border-color:var(--red)}
+header a:focus-visible{outline:3px solid var(--red);outline-offset:-3px}
+#sync{margin:0 0 0 auto;font-size:14px;padding:6px 0}
+#wait{padding:24px 16px}
+</style></head><body>
+<header><a href="#game" id="to-game">수능반</a><a href="#week" id="to-plan">플래너</a><p id="sync" role="status"></p></header>
+<div id="game"><p id="wait">교실 불을 켜는 중.</p></div>
+<div id="plan" hidden></div>
+<script type="module">
+import {webSpeaker} from './game/game.js';
+import './planner.js';
+const $=i=>document.getElementById(i),copy=x=>JSON.parse(JSON.stringify(x)),note=t=>$('sync').textContent=t;
+const c=window.claude,use=n=>c?.use?c.use(n).catch(()=>null):Promise.resolve(null);
+const boot=Date.now();
+
+/* 이 브라우저에 먼저 저장하고, 로그인했으면 본인만 보는 계정 저장소에도 올린다. */
+class Sync{
+ constructor(key,doc,o){Object.assign(this,{key,doc,...o});let x=null;try{x=JSON.parse(localStorage.getItem(key))}catch{}this.x=x;this.at0=this.at(x)}
+ at(x){return x&&this.data(x).at||0}
+ load(){return copy(this.x)}
+ save(x){this.x=copy(x);if(this.uid)this.data(this.x).uid=this.uid;this.local();clearTimeout(this.t);this.t=setTimeout(()=>this.push(),800)}
+ local(){try{localStorage.setItem(this.key,JSON.stringify(this.x))}catch{note('이 브라우저에 저장하지 못했어')}}
+ async push(){
+  if(!this.ref||!this.ready||!this.at(this.x))return;if(this.busy){this.again=true;return}
+  this.busy=true;try{await this.ref.set(copy(this.data(this.x)));note('내 계정에 저장됨')}catch{note('계정 저장 실패, 이 브라우저에만 저장됨')}
+  this.busy=false;if(this.again){this.again=false;this.push()}
+ }
+ connect(db,uid){
+  if(this.x&&this.data(this.x).uid&&this.data(this.x).uid!==uid){this.x=null;this.at0=0;try{localStorage.removeItem(this.key)}catch{}this.show()}
+  this.uid=uid;this.ref=db.doc('data/users/'+uid+'/'+this.doc);
+  this.ref.onSnapshot(s=>{
+   if(s.metadata?.fromCache)return;
+   const r=s.exists?copy(s.data()):null,mine=this.at(this.x),first=!this.ready;this.ready=true;
+   /* 새 기기에서 기록이 오기 전에 누른 것이 예전 기록을 덮지 않게 한다. */
+   const early=first&&r&&r.at>this.at0&&(!this.at0||Date.now()-boot<60000);
+   if(r&&(r.at>mine||early)){this.x=this.wrap(r,this.x);this.local();this.show();note('내 계정에서 불러옴')}
+   else if(mine&&(!r||r.at<mine))this.push();
+   else if(r)note('내 계정에 저장됨');
+  },()=>note('계정에 연결하지 못함, 이 브라우저에만 저장됨'));
+ }
+}
+const theme=()=>{for(const e of document.querySelectorAll('suneung-game,suneung-planner')){const t=document.documentElement.dataset.theme;t?e.setAttribute('theme',t):e.removeAttribute('theme')}};
+new MutationObserver(theme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+
+/* 듣기: Claude 음성을 쓰고, 없으면 기기 음성으로 읽는다. */
+const VOICE={W:'airy',W2:'glassy',M:'rounded',M2:'buttery'};let tts=null;use('tts').then(t=>tts=t);
+const speaker={
+ async speak(lines,rate=.95,on){
+  if(!tts)return webSpeaker.speak(lines,rate,on);
+  const off=tts.onLine?.(({line})=>on?.(lines[line]?.[0]));
+  try{await tts.speak(lines.map(([w,text])=>({text,voice:VOICE[w]})),{rate:Math.max(.7,rate),language:'en'})}
+  catch(e){if(/stop|replac|cancel|abort/.test(e?.code||''))return;return webSpeaker.speak(lines,rate,on)}
+  finally{if(typeof off==='function')off()}
+ },
+ stop(){tts?.stop?.();webSpeaker.stop()}
+};
+const make=(tag,box,st,set)=>{const e=document.createElement(tag);e.storage={load:()=>st.load(),save:x=>st.save(x)};set(e);$(box).replaceChildren(e);theme()};
+const game=new Sync('suneung28-game','game',{data:x=>x,wrap:r=>r,show(){make('suneung-game','game',this,e=>e.speaker=speaker)}});
+const plan=new Sync('suneung28','plan',{data:x=>x.S||(x.S={}),wrap:(r,x)=>({S:r,draft:r.P||x?.draft||{cur:{},tar:{}},...(x?.T?{T:x.T}:{})}),show(){make('suneung-planner','plan',this,e=>e.setAttribute('routing','hash'))}});
+game.show();plan.show();
+
+const PLAN=['week','roadmap','scores','check'];
+const route=()=>{const p=PLAN.includes(location.hash.slice(1));$('game').hidden=p;$('plan').hidden=!p;for(const [i,on] of [['to-game',!p],['to-plan',p]])on?$(i).setAttribute('aria-current','page'):$(i).removeAttribute('aria-current');if(p)speaker.stop()};
+addEventListener('hashchange',route);route();
+Promise.all([use('user'),use('db')]).then(async([u,db])=>{const id=u&&db&&await u.id();if(!id)return note('이 브라우저에 저장됨');game.connect(db,id);plan.connect(db,id)}).catch(()=>note('이 브라우저에 저장됨'));
+</script></body></html>
