@@ -1,10 +1,10 @@
 // 게임과 학습의 규칙. DOM을 쓰지 않는다.
-import K from './data/korean.js';import M from './data/math.js';import H from './data/math-hard.js';import E from './data/english.js';import S from './data/social.js';import C from './data/science.js';
+import {K,M,H,E,S,C} from './data/index.js';
 import {rng} from './data/rng.js';
 import {D,add,diff,iso,W0,NW,nowW,PH,phase} from '../core.js';
 
 export const SUBJ={k:{n:'국어',t:'mun',U:K},m:{n:'수학',t:'pyo',U:M},e:{n:'영어',t:'oh',U:E},s:{n:'사회',t:'ji',U:S},c:{n:'과학',t:'no',U:C}};
-export const UNITS={};for(const k in SUBJ)SUBJ[k].U.forEach((u,i)=>UNITS[u.id]={...u,sub:k,i,fixed:[...(u.sets||[]).flatMap(s=>s.qs.map(q=>({...q,s:s.txt,src:s.src}))),...(u.qs||[])],gens:u.gens||[],hard:k==='m'?H[u.id]:[]});
+export const UNITS={};for(const k in SUBJ)SUBJ[k].U.forEach((u,i)=>UNITS[u.id]={...u,sub:k,i,fixed:[...(u.sets||[]).flatMap((s,g)=>s.qs.map(q=>({...q,s:s.txt,src:s.src,g}))),...(u.qs||[])],gens:u.gens||[],hard:H[u.id]||[]});
 export const ids=k=>SUBJ[k].U.map(u=>u.id);
 const clamp=(v,a=0,b=100)=>Math.max(a,Math.min(b,v));
 
@@ -12,37 +12,42 @@ const clamp=(v,a=0,b=100)=>Math.max(a,Math.min(b,v));
 const PAIR={를:'을를',을:'을를',가:'이가',이:'이가',는:'은는',은:'은는',와:'과와',과:'과와'};
 /** 숫자를 읽는 소리에 맞춰 조사를 고친다: 6를 → 6을 */
 export const josa=s=>s.replace(/(\\frac\d|\^)?(\d)(\$?)(으로|[를을가이는은와과로])(?=[\s.,]|$)/g,(m,f,d,e,j)=>{if(f)return m;const end='013678'.includes(d);return d+e+(/로$/.test(j)?(end&&!'178'.includes(d)?'으로':'로'):PAIR[j][end?0:1])});
+// 번호, 기호, (A)-(C)-(B) 같은 선지는 시험지처럼 차례로 놓고 나머지는 섞는다
+const ordered=c=>[/^[①-⑤]$/,/^[㉠-㉭ⓐ-ⓔ㉮-㉲]$/,/^\([a-e]\)$/,/^[ㄱ-ㅁ](, ?[ㄱ-ㅁ])*$/,/^\([A-D]\)( ?[-–] ?\([A-D]\))+$/].some(r=>c.every(x=>r.test(x)));
 export function item(id){
  const [uid,kind,i,seed]=id.split(':'),u=UNITS[uid];if(!u)return null;
  const r=rng(+seed||1),x=kind==='q'?u.fixed[+i]:(kind==='h'?u.hard:u.gens)[+i]?.(r);if(!x)return null;
  const it={id,unit:uid,sub:u.sub,hard:kind==='h',...x};if(kind!=='q'){it.q=josa(it.q);it.why=josa(it.why)}
- if(x.c){const c=/^[①-⑤]$/.test(x.c[0])?[...x.c].sort():rng((+seed||1)*31+7).shuffle(x.c);it.c=c;it.a=c.indexOf(x.c[0])}
+ if(x.c){const c=ordered(x.c)?[...x.c].sort((a,b)=>/^[ㄱ-ㅎ]/.test(a)&&a.length-b.length||(a<b?-1:1)):rng((+seed||1)*31+7).shuffle(x.c);it.c=c;it.a=c.indexOf(x.c[0])}
  return it;
 }
 export const grade=(it,v)=>it.c?+v===it.a:String(v).trim()!==''&&Number(String(v).trim().replace('−','-'))===it.n;
 
-export const fresh=(p={})=>({v:1,name:p.name||'나',goal:p.goal||'',turn:0,hp:80,will:60,m:{},bond:{},heard:{},rev:{},seen:{},past:[],focus:{},tests:[],wd:{},log:[],ch:0,...p});
+export const fresh=(p={})=>({v:1,name:p.name||'나',goal:p.goal||'',turn:0,hp:80,will:60,m:{},bond:{},heard:{},rev:{},seen:{},past:[],focus:{},tests:[],wd:{},log:[],ch:0,skip:{},...p});
 const STEP=[1,3,7,14];
 export const due=(G,d=iso(new Date()))=>Object.keys(G.rev).filter(i=>G.rev[i].d<=d&&item(i));
 
-/** 다섯 문제를 고른다. 복습할 때가 된 것 → 안 푼 것 → 오래전에 푼 것 순서. */
+/** 문제를 고른다. 지문 묶음이 있으면 한 묶음을 통째로, 아니면 복습할 때가 된 것 → 안 푼 것 → 오래전에 푼 것 순서. */
 export function session(G,uid,n=5,d=iso(new Date()),seed=Date.now()){
- const u=UNITS[uid],r=rng(seed),out=due(G,d).filter(i=>i.startsWith(uid+':')).slice(0,2),s=()=>r.int(1,2**31-1);
+ const u=UNITS[uid],r=rng(seed),s=()=>r.int(1,2**31-1),at=k=>G.seen[uid+':'+k]||'';
+ if(u.sets?.length){const g=u.sets.map((_,g)=>{const q=u.fixed.flatMap((x,i)=>x.g===g?[i]:[]);return {q,t:q.map(i=>at('q:'+i)).sort()[0]}});
+  return g.sort((a,b)=>a.t<b.t?-1:a.t>b.t?1:0)[0].q.map(i=>`${uid}:q:${i}:${s()}`)}
+ const old=(k,L)=>r.shuffle(L.map((_,i)=>i)).sort((a,b)=>at(k+':'+a)<at(k+':'+b)?-1:at(k+':'+a)>at(k+':'+b)?1:0);
+ const out=due(G,d).filter(i=>i.startsWith(uid+':')).slice(0,Math.ceil(n*.4));
  const push=i=>{if(out.length<n&&!out.some(x=>x.split(':').slice(0,3).join()===i.split(':').slice(0,3).join()))out.push(i)};
  const lv=G.m[uid]?.v||0;
- if(u.hard.length&&lv>=50)r.shuffle(u.hard.map((_,i)=>i)).forEach(i=>push(`${uid}:h:${i}:${s()}`));
- const fx=u.fixed.map((_,i)=>i),g=u.gens.map((_,i)=>`${uid}:g:${i}:${s()}`),t=i=>G.seen[`${uid}:q:${i}`]||'';
- // 지문 묶음은 순서를 지키고, 나머지는 안 푼 문제부터
- const f=(u.sets?fx:r.shuffle(fx)).sort((a,b)=>t(a)<t(b)?-1:t(a)>t(b)?1:0).map(i=>`${uid}:q:${i}:${s()}`);
- const q=u.sub==='m'?r.shuffle(g):[...g.slice(0,2),...f];q.forEach(push);
+ if(u.hard.length&&lv>=50)old('h',u.hard).slice(0,Math.max(2,Math.round(n*(lv>=75?.8:.5)))).forEach(i=>push(`${uid}:h:${i}:${s()}`));
+ const g=old('g',u.gens).map(i=>`${uid}:g:${i}:${s()}`),f=old('q',u.fixed).map(i=>`${uid}:q:${i}:${s()}`);
+ (u.sub==='m'?g:[...g.slice(0,Math.ceil(n/5)),...f]).forEach(push);
  if(u.gens.length&&out.length<n&&u.sub==='m')for(let i=0;out.length<n;i++)out.push(`${uid}:g:${i%u.gens.length}:${s()}`);
- return out;
+ // 기초 단원은 쉬운 틀부터 차례로 푼다
+ return u.base?out.sort((a,b)=>a.split(':')[2]-b.split(':')[2]):out;
 }
 /** 채점 결과를 기록한다. res는 [{id, ok}] */
 export function record(G,res,d=iso(new Date())){
  const by={};for(const x of res){const {ok}=x,id=x.id.split(':')[1]==='q'?x.id.split(':').slice(0,3).join(':')+':1':x.id;
   const uid=id.split(':')[0],key=id.split(':').slice(0,3).join(':');(by[uid]??=[]).push({ok,h:id.split(':')[1]==='h'});
-  if(id.split(':')[1]==='q')G.seen[key]=d;
+  G.seen[key]=d;
   const p=G.rev[id];
   if(!ok)G.rev[id]={b:0,d:iso(add(D(d),1))};
   else if(p){const b=p.b+1;if(b>=STEP.length)delete G.rev[id];else G.rev[id]={b,d:iso(add(D(d),STEP[b]))}}
@@ -54,12 +59,13 @@ export function record(G,res,d=iso(new Date())){
  const now=Object.keys(G.rev);if(now.length>300)now.sort((a,b)=>G.rev[a].d<G.rev[b].d?-1:1).slice(300).forEach(i=>delete G.rev[i]);
  return G;
 }
-export const power=(G,k)=>Math.round(ids(k).reduce((a,u)=>a+(G.m[u]?.v||0),0)/ids(k).length);
+export const live=(G,k)=>ids(k).filter(u=>!G.skip?.[u]);
+export const power=(G,k)=>{const L=live(G,k);return Math.round(L.reduce((a,u)=>a+(G.m[u]?.v||0),0)/L.length)};
 /** 47주 과정에서 단원이 처음 나오는 주 */
 export const unitWeek=uid=>{const u=UNITS[uid],n=SUBJ[u.sub].U.length;return Math.floor(u.i*PH[0].len/n)};
 /** 다음에 할 단원. 기출에서 틀린 단원 → 과정에서 밀린 단원 → 가장 약한 단원 */
 export function next(G,k,w=nowW()){
- const L=ids(k),f=L.filter(u=>G.focus[u]).sort((a,b)=>G.focus[b]-G.focus[a]);if(f.length)return f[0];
+ const L=live(G,k),f=L.filter(u=>G.focus[u]).sort((a,b)=>G.focus[b]-G.focus[a]);if(f.length)return f[0];
  const n=L.find(u=>!G.m[u]);if(n)return n;
  return [...L].sort((a,b)=>G.m[a].v-G.m[b].v||(G.m[a].d<G.m[b].d?-1:1))[0];
 }
@@ -76,7 +82,10 @@ export function course(w){
 /** 모의시험 문항. 배운 단원에서 고르고, 없으면 과정 앞쪽에서 고른다. */
 export function exam(G,per,seed=Date.now()){
  const r=rng(seed),out=[];for(const k in SUBJ){let L=ids(k).filter(u=>G.m[u]);if(!L.length)L=ids(k).slice(0,2);L=r.shuffle(L);
-  for(let i=0;i<per;i++){const u=UNITS[L[i%L.length]],s=r.int(1,2**31-1);if(u.gens.length&&(k==='m'||!u.fixed.length))out.push(k==='m'&&i%2&&u.hard.length?`${u.id}:h:${r.int(0,u.hard.length-1)}:${s}`:`${u.id}:g:${r.int(0,u.gens.length-1)}:${s}`);
+  for(let i=0;i<per;i++){const u=UNITS[L[i%L.length]],s=r.int(1,2**31-1);
+   // 긴 지문은 한 편에서 이어서 낸다
+   if(u.sets?.length){const g=r.int(0,u.sets.length-1),q=u.fixed.flatMap((x,j)=>x.g===g?[j]:[]).slice(0,per-i);q.forEach(j=>out.push(`${u.id}:q:${j}:${s}`));i+=q.length-1;continue}
+   if(u.gens.length&&(k==='m'||!u.fixed.length))out.push(k==='m'&&i%2&&u.hard.length?`${u.id}:h:${r.int(0,u.hard.length-1)}:${s}`:`${u.id}:g:${r.int(0,u.gens.length-1)}:${s}`);
    else {const L2=u.fixed.map((_,j)=>j).filter(j=>!out.some(x=>x.startsWith(`${u.id}:q:${j}:`)));out.push(`${u.id}:q:${r.pick(L2.length?L2:[0])}:${s}`)}}}
  return out;
 }

@@ -1,23 +1,7 @@
-// 손으로 만지는 문제. mount(el, done)은 SVG 실험판을 그리고, 과제를 해내면 done()을 부른다.
-const N='http://www.w3.org/2000/svg';
-const f1=(n,d=1)=>(Math.round(n*10**d)/10**d).toFixed(d).replace(/\.0+$/,'').replace('-','−');
-/** 과제 한 줄, 그림, 조절 막대, 읽은 값으로 된 틀 */
-function frame(el,{task,view='0 0 600 300',label,ctrls,btn,draw,check}){
- el.innerHTML=`<div class="lab"><p class="task-l"><b>과제</b> ${task}</p><svg viewBox="${view}" role="img" aria-label="${label}"></svg><div class="ctrls"></div><p class="read" aria-live="polite"></p><p class="labok" role="status"></p></div>`;
- const svg=el.querySelector('svg'),box=el.querySelector('.ctrls'),read=el.querySelector('.read'),ok=el.querySelector('.labok'),v={};let fin=false;
- for(const c of ctrls||[]){v[c.k]=c.v;const l=document.createElement('label');l.innerHTML=`<span>${c.t} <output></output></span><input type="range" min="${c.min}" max="${c.max}" step="${c.step}" value="${c.v}">`;const i=l.querySelector('input'),o=l.querySelector('output');const up=()=>{v[c.k]=+i.value;o.textContent=(c.f||f1)(v[c.k])+(c.u||'')};i.oninput=()=>{up();paint()};up();box.append(l)}
- let run;if(btn){const b=document.createElement('button');b.type='button';b.textContent=btn.t;b.onclick=()=>btn.go({v,paint,b,pass});box.append(b)}
- function pass(m){if(fin)return;fin=true;ok.textContent=m;run?.()}
- function paint(x={}){const r=draw(v,x);svg.innerHTML=r.svg;read.innerHTML=r.read||'';const m=check?.(v,x);if(m)pass(m)}
- paint();return {onDone:g=>{run=g}};
-}
-const ln=(x1,y1,x2,y2,c='ln')=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="${c}"/>`;
-const tx=(x,y,t,c='',a='middle')=>`<text x="${x}" y="${y}" text-anchor="${a}" class="${c}">${t}</text>`;
-const still=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
-/** t를 0에서 end까지 움직이며 그린다. 동작 줄이기면 마지막 장면만 보여 준다. */
-function play(end,ms,step,after){if(still()){step(end);after?.();return}const s=performance.now();const go=n=>{const p=Math.min(1,(n-s)/ms);step(p*end);p<1?requestAnimationFrame(go):after?.()};requestAnimationFrame(go)}
-
-export const LABS={
+// 과목별 실험판. 틀은 kit.js, 두 번째 묶음은 labs2.js
+import {frame,f1,ln,tx,play} from './kit.js';
+import {MORE} from './labs2.js';
+export const LABS={...MORE,
 unit:{t:'단위원 돌리기',mount:el=>frame(el,{task:'둘째 사분면에서 sin θ = ½이 되는 각을 찾아.',view:'0 0 600 300',label:'단위원 위의 점과 사인, 코사인 길이',ctrls:[{k:'d',t:'각 θ',min:0,max:360,step:5,v:40,u:'°',f:x=>x}],
  draw:({d})=>{const a=d*Math.PI/180,x=170+110*Math.cos(a),y=150-110*Math.sin(a),W=[];for(let i=0;i<=360;i+=6)W.push(`${330+i*.68},${150-110*Math.sin(i*Math.PI/180)}`);
   return {svg:`<circle cx="170" cy="150" r="110" class="ln nf"/>${ln(45,150,295,150,'thin')}${ln(170,25,170,275,'thin')}${ln(170,150,x,y)}${ln(x,150,x,y,'red')}${ln(170,150,x,150,'dash')}<circle cx="${x}" cy="${y}" r="7" class="dot"/>${ln(330,150,580,150,'thin')}<polyline points="${W.join(' ')}" class="ln nf"/>${ln(330+d*.68,150,330+d*.68,y,'red')}<circle cx="${330+d*.68}" cy="${y}" r="7" class="dot"/>${tx(455,292,'y = sin θ')}`,read:`높이 sin θ = <b>${f1(Math.sin(a),2)}</b>, 가로 cos θ = <b>${f1(Math.cos(a),2)}</b>`}},

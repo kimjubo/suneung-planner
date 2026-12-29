@@ -1,7 +1,8 @@
 // 수학 정답을 풀이 공식이 아니라 수치 계산과 전수 세기로 다시 구해 맞춰 본다.
 import test from 'node:test';import assert from 'node:assert/strict';
-import * as X from './engine.js';import W from './data/words.js';import {CAST,OPEN,PAST} from './data/story.js';
+import * as X from './engine.js';import {W} from './data/index.js';import {CAST,OPEN,PAST} from './data/story.js';
 import {rng} from './data/rng.js';import M from './data/math.js';import H from './data/math-hard.js';import {readdirSync} from 'node:fs';
+import {same} from './data/more/math-a.check.js';import CA from './data/more/math-a.check.js';import MA from './data/more/math-a.js';import CB from './data/more/math-b.check.js';import MB from './data/more/math-b.js';import C1 from './data/more/math-base.check.js';import B1 from './data/more/math-base.js';
 const lim=(f,a,h=1e-5)=>(f(a+h)+f(a-h))/2,der=(f,x,h=1e-4)=>(f(x+h)-f(x-h))/(2*h);
 const int=(f,a,b,n=20000)=>{const h=(b-a)/n;let s=f(a)+f(b);for(let i=1;i<n;i++)s+=f(a+i*h)*(i%2?4:2);return s*h/3};
 const sum=(a,b,f)=>{let s=0;for(let k=a;k<=b;k++)s+=f(k);return s};
@@ -54,3 +55,13 @@ test('게임을 끝까지 돌리면 모의시험 여섯 번을 거친다',()=>{c
 test('기출에서 틀린 단원이 먼저 나온다',()=>{const G=X.fresh();G.focus.m7=2;assert.equal(X.next(G,'m'),'m7')});
 test('낱말 문제에는 정답 뜻이 하나뿐이다',()=>{for(let s=1;s<60;s++)for(const w of X.words(X.fresh(),W,10,'2027-01-01',s)){assert.equal(new Set(w.c).size,4);assert.equal(w.c[w.a],W.find(x=>x[0]===w.w)[1])}});
 test('그림과 인물 파일이 모두 있다',()=>{const f=readdirSync(new URL('./img',import.meta.url));for(const k in CAST){assert.ok(f.includes(k+'.png'));assert.equal(CAST[k].b.length,3)}for(const u of Object.values(X.UNITS))for(const q of u.fixed)if(q.img)assert.ok(f.includes(q.img+'.jpg'));assert.ok(OPEN.every(([w])=>CAST[w]));assert.ok(PAST.links.every(([,u])=>u.startsWith('https://')))});
+/** 새 수학 문항: 풀이 공식을 모르는 검산기가 숫자 조건만 보고 구한 답과 맞춘다 */
+const near=(x,v)=>x.c?(typeof v==='string'?v===x.c[0]:Math.abs(v-Number(x.c[0]))<3e-4):Math.abs(v-x.n)<.01;
+const tex=(x,v)=>x.c?String(v)===x.c[0].replaceAll('$',''):v===x.n;
+const sweep=(D,V,ok)=>{let n=0;for(const id in D)for(const k of ['gens','hard']){const G=D[id][k]||[],C=k==='gens'&&Array.isArray(V[id])?V[id]:V[id]?.[k]||[];assert.equal(C.length,G.length,id+k);G.forEach((g,i)=>{const S=new Set;for(let s=1;s<=60;s++){const x=g(rng(s*7919));S.add(x.q);assert.ok(ok(x,C[i](x.p)),`${id} ${k}${i} 시드 ${s}: ${x.c?x.c[0]:x.n} / ${C[i](x.p)}`);if(!x.c)assert.ok(Number.isInteger(x.n)&&x.n<(id[0]==='b'?1e5:1000),id+k+i);n++}assert.ok(S.size>=8,id+k+i+' 종류 '+S.size)})}return n};
+test('새 수학 앞 단원 검산',()=>sweep(MA,CA,same));
+test('새 수학 뒤 단원 검산',()=>sweep(MB,CB,near));
+test('기초 수학 검산',()=>sweep(Object.fromEntries(B1.map(u=>[u.id,u])),C1,tex));
+test('긴 지문은 한 편의 문항을 차례로 내고, 다음에는 다른 지문을 낸다',()=>{for(const u of Object.values(X.UNITS).filter(u=>u.sets?.length)){const G=X.fresh(),a=X.session(G,u.id,5,'2027-01-01',3),A=a.map(i=>X.item(i));assert.ok(A.length>=4&&new Set(A.map(i=>i.s)).size===1,u.id);X.record(G,a.map(id=>({id,ok:true})),'2027-01-01');const b=X.session(G,u.id,5,'2027-01-02',3);assert.notEqual(X.item(b[0]).s,A[0].s,u.id)}});
+test('건너뛴 기초 단원은 다음 단원에 나오지 않는다',()=>{const G=X.fresh();const a=X.next(G,'m');assert.equal(a,'b1');G.skip.b1=1;assert.equal(X.next(G,'m'),'b2')});
+test('푼 적 없는 문제부터 나온다',()=>{const G=X.fresh(),S=new Set;for(let d=1;d<=3;d++){const q=X.session(G,'c1',5,'2027-01-0'+d,d);for(const i of q){const k=i.split(':').slice(0,3).join(':');assert.ok(!S.has(k),k);S.add(k)}X.record(G,q.map(id=>({id,ok:true})),'2027-01-0'+d)}});

@@ -2,7 +2,7 @@
 import katex from './vendor/katex.js';
 import * as X from './engine.js';
 import {CAST,OPEN,PHASE,END,PAST} from './data/story.js';
-import W from './data/words.js';
+import {W} from './data/index.js';
 import {LABS} from './labs.js';
 import {iso,today,diff,EXAM,nowW,md,D,EV} from '../core.js';
 
@@ -10,8 +10,14 @@ const IMG=n=>new URL('./img/'+n,import.meta.url).href;
 const FONT='https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 /** $수식$은 MathML로, 나머지는 글자로 */
-const rich=s=>String(s).split(/(\$\$[^$]+\$\$|\$[^$]+\$)/).map(p=>{if(p[0]!=='$'||p.length<3)return esc(p).replace(/\n/g,'<br>');const d=p.startsWith('$$');try{return (d?'<span class="disp">':'')+katex.renderToString(p.replace(/^\$+|\$+$/g,''),{output:'mathml',displayMode:d,throwOnError:true})+(d?'</span>':'')}catch{return esc(p)}}).join('');
+const rich=s=>String(s).split(/(\$\$[^$]+\$\$|\$[^$]+\$)/).map(p=>{if(p[0]!=='$'||p.length<3)return esc(p).replace(/(^|[^_])__([^_]+)__(?!_)/g,'$1<u>$2</u>').replace(/\n/g,'<br>');const d=p.startsWith('$$');try{return (d?'<span class="disp">':'')+katex.renderToString(p.replace(/^\$+|\$+$/g,''),{output:'mathml',displayMode:d,throwOnError:true})+(d?'</span>':'')}catch{return esc(p)}}).join('');
 
+/** 문항의 표와 그림 */
+const table=(t,cap)=>t?`<div class="tb"><table>${cap?`<caption>${rich(cap)}</caption>`:''}<thead><tr>${t[0].map(c=>`<th scope="col">${rich(c)}</th>`).join('')}</tr></thead><tbody>${t.slice(1).map(r=>`<tr>${r.map((c,i)=>i?`<td>${rich(c)}</td>`:`<th scope="row">${rich(c)}</th>`).join('')}</tr>`).join('')}</tbody></table></div>`:'';
+const fig=it=>it.svg?`<div class="fig ${+(it.svg.match(/viewBox="[-\d.]+ [-\d.]+ ([\d.]+)/)?.[1]||0)>=520?'big':''}" tabindex="0" role="img" aria-label="${esc(it.alt)}">${it.svg}</div>`:'';
+/** 긴 줄은 문단으로 보고 첫 줄을 들여쓴다. 짧은 줄(시, 대본)은 그대로 둔다 */
+const para=s=>String(s).split('\n').map(l=>l.length>60&&!/^[^:.]{1,12}: /.test(l)?`<div class="pa">${rich(l)}</div>`:l?`<div>${rich(l)}</div>`:'<br>').join('');
+const read=(it,en=it.sub==='e')=>it.s?`<div class="passage ${en?'en':''}" ${en?'lang="en"':''}>${para(it.s)}${it.src?`<p class="small sub">${esc(it.src)}</p>`:''}</div>`:'';
 /** 기본 저장: 브라우저 localStorage */
 export const gameStore=(key='suneung28-game')=>({load(){try{return JSON.parse(localStorage.getItem(key))}catch{return null}},save(s){try{localStorage.setItem(key,JSON.stringify(s))}catch{}}});
 /** 기본 음성: 브라우저에 들어 있는 영어 목소리 */
@@ -68,13 +74,22 @@ aside{display:grid;gap:22px}aside li{display:grid;gap:4px;margin-bottom:12px}asi
 .links{display:grid}.links button{text-align:left;border:0;border-top:1px solid var(--thin);border-radius:0;padding:10px 4px}
 .links small{color:var(--sub);font-weight:400;font-size:15px;float:right}
 .note{border-left:0;background:var(--tone);padding:14px 18px}
-.head{display:flex;justify-content:space-between;align-items:start;gap:16px;margin-bottom:20px}
+.head{display:flex;justify-content:space-between;align-items:start;gap:16px;margin-bottom:20px}.head>button{flex:none;white-space:nowrap}
 .study{max-width:760px;margin:auto}
 .lesson{counter-reset:l;display:grid;gap:14px;margin:18px 0}
 .teach{display:grid;grid-template-columns:108px minmax(0,1fr);gap:20px;align-items:center;margin-bottom:8px}
 .face{width:108px;height:108px;border:3px solid var(--line);background:#fff top center/170% no-repeat;border-radius:3px}
 .pit{border:2px solid var(--red);padding:12px 16px}.pit b{color:var(--red)}
 .passage{border:solid var(--line);border-width:2px 0;padding:16px 0;margin-bottom:18px;line-height:1.85}
+.pa{text-indent:1em}.split{display:grid;gap:0}.jump{position:sticky;bottom:12px;justify-self:end;z-index:2}
+@container(min-width:940px){.study.wide{max-width:1240px}.split{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:36px;align-items:start}.split>.rd{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow-y:auto;padding-right:14px}.jump{display:none}}
+u{text-underline-offset:5px;text-decoration-thickness:2px}
+.tb{overflow-x:auto;margin:12px 0}table{border-collapse:collapse;font-size:16px;width:100%}caption{text-align:left;font-weight:700;padding-bottom:6px}th,td{border:1px solid var(--thin);padding:8px 10px;text-align:center}thead th{background:var(--tone);border-bottom:2px solid var(--line)}tbody th{font-weight:600}
+.fig{border:2px solid var(--line);background:#fff;color-scheme:light;padding:8px;margin:12px 0}.fig svg{display:block;width:100%;height:auto;max-height:420px}
+@container(max-width:560px){.fig.big{overflow-x:auto}.fig.big svg{width:540px;max-width:none}}
+.fig .ln,.lab .ln{stroke:#111;stroke-width:3;fill:none}.fig .nf{fill:none}.fig .thin{stroke:#aaa;stroke-width:1.5}.fig .dash{stroke:#111;stroke-width:2;stroke-dasharray:6 5;fill:none}.fig .red{stroke:#c8102e;stroke-width:4}.fig .dot{fill:#111}.fig .hol{fill:#fff;stroke:#111;stroke-width:3}.fig .area{fill:#c8102e}
+.fig text{font:600 17px "IBM Plex Sans KR","Malgun Gothic",sans-serif;fill:#111}.fig text.s{font-size:15px}
+.notes details>p{padding:0 0 16px;overflow-x:auto}
 .en{font-family:Georgia,"Times New Roman",serif;font-size:18px;word-break:normal}
 .q{font-size:19px;font-weight:600;line-height:1.75;overflow-x:auto;overflow-y:hidden;padding-block:4px}
 .disp{display:block;overflow-x:auto;padding:8px 0}
@@ -95,7 +110,7 @@ label.f{display:grid;gap:4px;font-weight:700}
 .lab{border:3px solid var(--line);padding:16px;margin:18px 0;display:grid;gap:10px}
 .lab svg{width:100%;height:auto;background:#fff;color-scheme:light}
 .lab .ln{stroke:#111;stroke-width:3;fill:none}.lab .nf{fill:none}.lab .thin{stroke:#aaa;stroke-width:1.5}.lab .dash{stroke:#111;stroke-width:2;stroke-dasharray:6 5}.lab .red{stroke:#c8102e;stroke-width:4}.lab .wh{stroke:#fff;stroke-width:3}
-.lab .dot{fill:#111;stroke:#111;stroke-width:2}.lab .hol{fill:#fff;stroke:#111;stroke-width:3}.lab .ghost{fill:#999}.lab .area{fill:#c8102e}
+.lab .dot{fill:#111;stroke:#111;stroke-width:2}.lab .hol{fill:#fff;stroke:#111;stroke-width:3}.lab .ghost{fill:#999}.lab .area{fill:#c8102e}.lab .bar{fill:#ddd;stroke:#111;stroke-width:1.5}
 .lab text{font:600 17px "IBM Plex Sans KR","Malgun Gothic",sans-serif;fill:#111}.lab text.inv{fill:#fff}.lab text.s{font-size:15px}
 .lab label{display:grid;gap:2px;font-weight:600}.lab label span{display:flex;justify-content:space-between}
 .lab input{width:100%;height:44px;accent-color:var(--ink)}.ctrls{display:grid;gap:6px}
@@ -148,7 +163,7 @@ export class SuneungGame extends HTMLElement{
 
  hub(msg){const G=this.#G,now=X.when(G.turn);
   if(G.turn>=X.TURNS&&!G.end)return this.finale();
-  const ex=!G.end&&X.examAt(G.turn);if(ex&&G.lastEx!==ex.t)return this.script([['gu',`${ex.n} 날이다. 과목마다 두 문제씩, 열 문제. 배운 데서만 낸다.`]],()=>this.mock(ex),{cap:now.label});
+  const ex=!G.end&&X.examAt(G.turn);if(ex&&G.lastEx!==ex.t)return this.script([['gu',`${ex.n} 날이다. 과목마다 세 문제씩, 열다섯 문제. 배운 데서만 낸다.`]],()=>this.mock(ex),{cap:now.label});
   const ph=[0,13,23,35,43].filter(x=>now.w>=x).length-1;if(ph>G.ch&&!G.end){G.ch=ph;this.save();return this.script([PHASE[ph]],()=>this.hub(),{cap:now.label})}
   for(const w in CAST){const h=X.talk(G,w);if(h>=0){G.heard[w]=h+1;this.save();return this.script(CAST[w].b[h].map(t=>[w,t]),()=>this.hub(),{bg:'arcade',cap:'수업이 끝난 뒤'})}}
   const can=X.canWork(G),nx=X.nextExam(G.turn),dn=X.due(G).length,sp=Object.keys(CAST),who=msg?.[0]||(can?sp[G.turn%6]:'gu'),line=msg?.[1]||(can?CAST[who].hi[G.turn%3]:'지금 상태로 더 하면 밑지는 장사다. 오늘은 쉬어.');
@@ -167,28 +182,30 @@ export class SuneungGame extends HTMLElement{
  lesson(uid,game){const u=X.UNITS[uid],w=X.SUBJ[u.sub].t,c=CAST[w];
   const e=this.view(`<main class="in"><section class="study"><div class="head"><div><h1>${u.t}</h1><p class="sub">${u.goal}${u.code?`<br><span class="small">교육과정 성취기준 ${u.code}</span>`:''}</p></div><button data-a="back">나가기</button></div>
   <div class="teach"><div class="face" role="img" aria-label="${c.n}" style="background-image:url('${IMG(w+'.png')}')"></div><p><b>${c.n}</b><br>${esc(c.hi[u.i%3])}</p></div>
-  <div class="lesson">${u.lesson.map(t=>`<p>${rich(t)}</p>`).join('')}</div><p class="pit"><b>자주 틀리는 곳</b><br>${rich(u.pit)}</p><div id="labs"></div>
-  <div class="bar"><button class="go" data-a="go">문제 5개 풀기</button></div></section></main>`,{back:()=>game?this.hub():this.map(),go:()=>this.quiz(X.session(this.#G,uid),`${u.t}`,res=>this.after(uid,res,game))});
+  <div class="lesson">${u.lesson.map(t=>`<p>${rich(t)}</p>`).join('')}</div><p class="pit"><b>자주 틀리는 곳</b><br>${rich(u.pit)}</p>${u.notes?.length?`<div class="notes"><h2>개념 정리</h2>${u.notes.map(([h,b],i)=>`<details ${i?'':'open'}><summary><span>${rich(h)}</span></summary><p>${rich(b)}</p></details>`).join('')}</div>`:''}<div id="labs"></div>
+  <div class="bar">${u.sets?.length?`<button class="go" data-a="go|5">지문 한 편 풀기</button>`:`<button class="go" data-a="go|5">문제 5개 풀기</button><button data-a="go|10">10개</button><button data-a="go|20">20개</button>`}${u.base?`<button class="txt" data-a="skip">${this.#G.skip?.[uid]?'다시 과정에 넣기':'이미 아는 단원이라 건너뛰기'}</button>`:''}</div></section></main>`,{back:()=>game?this.hub():this.map(),go:n=>this.quiz(X.session(this.#G,uid,+n),`${u.t}`,res=>this.after(uid,res,game)),skip:()=>{const s=this.#G.skip??={};s[uid]?delete s[uid]:s[uid]=1;this.save();game?this.hub():this.map()}});
   (u.lab||'').split(',').filter(Boolean).forEach(k=>{const d=document.createElement('div');d.innerHTML=`<h2>${LABS[k].t}</h2><div></div>`;e.querySelector('#labs').append(d);LABS[k].mount(d.lastElementChild)});}
- after(uid,res,game){const G=this.#G,u=X.UNITS[uid],w=X.SUBJ[u.sub].t,n=res.filter(r=>r.ok).length,o=G.m[uid]?.v||0;X.record(G,res);X.bond(G,w,n>=4?2:1);if(game&&!G.end)X.act(G,'study',n/res.length);this.save();
+ after(uid,res,game){const G=this.#G,u=X.UNITS[uid],w=X.SUBJ[u.sub].t,n=res.filter(r=>r.ok).length,o=G.m[uid]?.v||0;X.record(G,res);X.bond(G,w,n>=res.length*.8?2:1);if(game&&!G.end)X.act(G,'study',n/res.length);this.save();
   const wrong=res.length-n,v=G.m[uid].v;
-  this.view(this.stage(w,n>=4?CAST[w].ok:n>=2?'반은 넘었어. 틀린 것만 다시 보면 돼.':CAST[w].no,{btn:'',cap:u.t})+`<main class="in"><section class="study"><h1>${res.length}문제 중 ${n}개 맞음</h1><p>${u.t} 실력 ${o} → <b>${v}</b></p>${wrong?`<p>틀린 ${wrong}문제는 복습함에 넣었어. 내일부터 1일, 3일, 7일, 14일 간격으로 다시 나와.</p>`:''}${v<80?'<p class="sub">한 번에 다 오르지는 않아. 다른 날 다시 맞히면 더 올라.</p>':''}<div class="bar"><button class="go" data-a="hub">교실로</button><button data-a="more">한 번 더 풀기</button></div></section></main>`,{hub:()=>this.hub(),more:()=>this.lesson(uid,false)});}
+  this.view(this.stage(w,n>=res.length*.8?CAST[w].ok:n>=res.length*.4?'반은 넘었어. 틀린 것만 다시 보면 돼.':CAST[w].no,{btn:'',cap:u.t})+`<main class="in"><section class="study"><h1>${res.length}문제 중 ${n}개 맞음</h1><p>${u.t} 실력 ${o} → <b>${v}</b></p>${wrong?`<p>틀린 ${wrong}문제는 복습함에 넣었어. 내일부터 1일, 3일, 7일, 14일 간격으로 다시 나와.</p>`:''}${v<80?'<p class="sub">한 번에 다 오르지는 않아. 다른 날 다시 맞히면 더 올라.</p>':''}<div class="bar"><button class="go" data-a="hub">교실로</button><button data-a="more">한 번 더 풀기</button></div></section></main>`,{hub:()=>this.hub(),more:()=>this.lesson(uid,false)});}
  review(){const G=this.#G,L=X.due(G).slice(0,10);this.quiz(L,'복습함',res=>{X.record(G,res);if(!G.end)X.act(G,'review',res.filter(r=>r.ok).length/res.length);this.save();this.hub(['gu',`${res.length}개 중 ${res.filter(r=>r.ok).length}개를 되찾았다. 새던 구멍이 그만큼 줄었어.`])});}
 
  /** 문제 풀이. quiet면 끝난 뒤에 한꺼번에 채점한다 */
- quiz(idl,name,done,quiet=false){const L=idl.map(X.item).filter(Boolean),R=[];let i=0,sel=null;
+ quiz(idl,name,done,quiet=false){const L=idl.map(X.item).filter(Boolean),R=[];let i=0,sel=null,last='',top=0;const t0=Date.now();
   if(!L.length)return this.hub();
-  const show=()=>{const it=L[i],u=X.UNITS[it.unit],en=it.sub==='e';sel=null;
-   const e=this.view(`<main class="in"><section class="study"><div class="head"><div><h2>${esc(name)}</h2><p class="small sub">${i+1} / ${L.length}, ${X.SUBJ[it.sub].n} ${u.t}${it.hard?', 고난도':''}</p></div><div class="prog" aria-hidden="true">${L.map((_,j)=>`<i class="${j<i?(quiet?'n':R[j].ok?'o':'x'):''}"></i>`).join('')}</div></div>
+  const show=()=>{const it=L[i],u=X.UNITS[it.unit],en=it.sub==='e',long=(it.s||'').length>600,same=long&&it.s===last;top=this.#el.querySelector('.rd')?.scrollTop||0;last=it.s||'';sel=null;
+   const e=this.view(`<main class="in"><section class="study ${long?'wide':''}"><div class="head"><div><h2>${esc(name)}</h2><p class="small sub">${i+1} / ${L.length}, ${X.SUBJ[it.sub].n} ${u.t}${it.hard?', 고난도':''}, <span id="el">0:00</span></p></div><div class="prog" aria-hidden="true">${L.length>10?'':L.map((_,j)=>`<i class="${j<i?(quiet?'n':R[j].ok?'o':'x'):''}"></i>`).join('')}</div></div>
    ${it.img?`<img class="pic" src="${IMG(it.img+'.jpg')}" alt="${esc(it.alt)}" width="672" height="384">`:''}
    ${it.say?`<div class="bar"><button data-a="play">듣기</button><button class="txt" data-a="slow">천천히 듣기</button><button class="txt" data-a="scr">대본 보기</button></div><p class="small sub" id="sm" role="status"></p><div class="passage en" id="scr" lang="en" hidden>${it.say.map(([w,t])=>`<p><b>${w}</b> ${esc(t)}</p>`).join('')}</div>`:''}
-   ${it.s?`<div class="passage ${en?'en':''}" ${en?'lang="en"':''}>${rich(it.s)}${it.src?`<p class="small sub">${esc(it.src)}</p>`:''}</div>`:''}
-   <div class="q">${rich(it.q)}</div>
+   ${long?`<div class="split"><div class="rd" tabindex="0" role="region" aria-label="지문">${read(it)}</div><div class="qa">`:read(it)}
+   <div class="q">${rich(it.q)}</div>${table(it.tbl,it.cap)}${fig(it)}
    ${it.c?`<div class="ch">${it.c.map((c,j)=>`<button data-a="pick|${j}" aria-pressed="false"><i>${j+1}</i><span ${/^[A-Za-z(]/.test(c)?'class="en"':''}>${rich(c)}</span></button>`).join('')}</div>`:`<div class="num"><label><span class="small">답(정수)</span><input type="text" inputmode="numeric" id="ans" autocomplete="off"></label></div>`}
-   <div class="bar" id="act"><button class="go" data-a="ok">${quiet?'다음':'채점하기'}</button><button class="txt" data-a="dk">모르겠어</button></div><div id="fb" role="status"></div></section></main>`,
-   {pick:j=>{sel=+j;e.querySelectorAll('.ch button').forEach((b,x)=>b.setAttribute('aria-pressed',x===sel))},
+   <div class="bar" id="act"><button class="go" data-a="ok">${quiet?'다음':'채점하기'}</button><button class="txt" data-a="dk">모르겠어</button></div><div id="fb" role="status"></div>${long?'</div><button class="jump" data-a="jump">지문 보기</button></div>':''}</section></main>`,
+   {jump:b=>{const q=e.querySelector('.q'),on=q.getBoundingClientRect().top<innerHeight*.75;(on?e.querySelector('.rd'):q).scrollIntoView({block:'start'});b.textContent=on?'문제 보기':'지문 보기'},pick:j=>{sel=+j;e.querySelectorAll('.ch button').forEach((b,x)=>b.setAttribute('aria-pressed',x===sel))},
     ok:()=>{const v=it.c?sel:e.querySelector('#ans').value;if(v===null||v===''){e.querySelector('#fb').textContent='답을 먼저 골라 줘.';return}check(X.grade(it,v))},dk:()=>check(false),
     play:()=>say(1),slow:()=>say(.75),scr:()=>{e.querySelector('#scr').hidden=false},next:()=>{++i<L.length?show():done(R)}});
+   const el=e.querySelector('#el'),tick=()=>{const s=Math.round((Date.now()-t0)/1e3);el.textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};tick();this.tm=setInterval(tick,1000);
+   if(same){e.querySelector('.rd').scrollTop=top;if(this.clientWidth<940)e.querySelector('.q').scrollIntoView({block:'start'})}
    const a=e.querySelector('#ans');if(a)a.onkeydown=k=>{if(k.key==='Enter'&&!a.disabled)e.querySelector('[data-a=ok]').click()};
    const say=async r=>{const m=e.querySelector('#sm');m.textContent='재생 중';try{await this.spk.speak(it.say,r,w=>{if(m.isConnected)m.textContent=w[0]==='W'?'여자가 말하는 중':'남자가 말하는 중'});if(m.isConnected)m.textContent=''}catch{if(m.isConnected){m.textContent='이 기기에서 영어 음성을 낼 수 없어서 대본을 열었어.';e.querySelector('#scr').hidden=false}}};
    const check=ok=>{R.push({id:it.id,ok});if(quiet){++i<L.length?show():done(R);return}
@@ -199,10 +216,10 @@ export class SuneungGame extends HTMLElement{
     e.querySelector('[data-a=next]').focus({preventScroll:true});e.querySelector('#fb').scrollIntoView({block:'nearest'})};
   };show();}
  /** 시험 결과 표와 해설 */
- sheet(res){return `<div class="grid2">${Object.entries(X.SUBJ).map(([k,s])=>{const r=res.filter(x=>X.UNITS[x.id.split(':')[0]].sub===k);return `<p><b>${s.n}</b> ${r.filter(x=>x.ok).length} / ${r.length}</p>`}).join('')}</div>${res.some(r=>!r.ok)?`<h2>틀린 문제</h2>${res.filter(r=>!r.ok).map(r=>{const it=X.item(r.id);return `<details><summary><span>${X.SUBJ[it.sub].n} ${X.UNITS[it.unit].t}</span></summary>${it.s?`<div class="passage">${rich(it.s)}</div>`:''}<div class="q">${rich(it.q)}</div><p>정답: <b>${it.c?rich(it.c[it.a]):it.n}</b></p><p>${rich(it.why)}</p></details>`}).join('')}`:''}`}
- mock(ex){this.quiz(X.exam(this.#G,2),ex.n,res=>{const G=this.#G,n=res.filter(r=>r.ok).length;X.record(G,res);G.lastEx=ex.t;G.tests.push({n:ex.n,s:n,of:res.length});X.act(G,'past',n/res.length);this.save();
+ sheet(res){return `<div class="grid2">${Object.entries(X.SUBJ).map(([k,s])=>{const r=res.filter(x=>X.UNITS[x.id.split(':')[0]].sub===k);return `<p><b>${s.n}</b> ${r.filter(x=>x.ok).length} / ${r.length}</p>`}).join('')}</div>${res.some(r=>!r.ok)?`<h2>틀린 문제</h2>${res.filter(r=>!r.ok).map(r=>{const it=X.item(r.id);return `<details><summary><span>${X.SUBJ[it.sub].n} ${X.UNITS[it.unit].t}</span></summary>${read(it)}<div class="q">${rich(it.q)}</div>${table(it.tbl,it.cap)}${fig(it)}<p>정답: <b>${it.c?rich(it.c[it.a]):it.n}</b></p><p>${rich(it.why)}</p></details>`}).join('')}`:''}`}
+ mock(ex){this.quiz(X.exam(this.#G,3),ex.n,res=>{const G=this.#G,n=res.filter(r=>r.ok).length;X.record(G,res);G.lastEx=ex.t;G.tests.push({n:ex.n,s:n,of:res.length});X.act(G,'past',n/res.length);this.save();
   this.view(`<main class="in"><section class="study"><h1>${ex.n} ${n} / ${res.length}</h1>${this.sheet(res)}<p class="note">이건 배운 단원 점검이야. 등급은 알 수 없어. 진짜 위치는 기출 방에서 평가원 시험지로 확인해.</p><div class="bar"><button class="go" data-a="hub">교실로</button><button data-a="past">기출 방으로</button></div></section></main>`,{hub:()=>this.hub(),past:()=>this.past()})},true);}
- finale(){this.script([['ji','첫차 왔습니다. 뒷자리 비워 뒀어요.'],['oh','수신 양호. 아는 문제부터 풀어.'],['gu','과목마다 네 문제, 모두 스무 문제다. 다녀와라.']],()=>this.quiz(X.exam(this.#G,4),'마지막 시험',res=>{
+ finale(){this.script([['ji','첫차 왔습니다. 뒷자리 비워 뒀어요.'],['oh','수신 양호. 아는 문제부터 풀어.'],['gu','과목마다 여섯 문제, 모두 서른 문제다. 다녀와라.']],()=>this.quiz(X.exam(this.#G,6),'마지막 시험',res=>{
   const G=this.#G,r=res.filter(x=>x.ok).length/res.length,E=END[X.ending(r)];X.record(G,res);G.end=X.ending(r);G.tests.push({n:'마지막 시험',s:res.filter(x=>x.ok).length,of:res.length});this.save();
   this.script([[E[0],E[1]],[E[2],E[3]]],()=>this.view(`<main class="in"><section class="study"><h1>마지막 시험 ${res.filter(x=>x.ok).length} / ${res.length}</h1><p class="note">게임의 결과일 뿐 합격 예측이 아니야. 실제 수능은 ${diff(EXAM,today())>0?diff(EXAM,today())+'일 남았어.':'2027년 11월 18일이야.'}</p>${this.sheet(res)}<div class="bar"><button class="go" data-a="hub">자유 공부 계속하기</button></div></section></main>`,{hub:()=>this.hub()}),{bg:'arcade'})},true),{bg:'arcade',cap:'2027년 11월 18일 아침'});}
 
