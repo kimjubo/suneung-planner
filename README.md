@@ -45,6 +45,10 @@ document.body.append(el);
 
 `load`가 실패하면 기존 기록을 덮어쓰지 않도록 저장을 멈춘다.
 
+## 저장 파일
+
+`index.html`의 "저장 파일"에서 게임과 플래너 기록을 JSON 파일 하나로 내려받고 다시 불러온다. 파일을 만들고 검사하는 코드는 `save.js`의 `pack`, `unpack`이다.
+
 ## 계산만 쓰기
 
 `core.js`는 DOM을 쓰지 않아 Node에서도 돈다.

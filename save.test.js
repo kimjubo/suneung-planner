@@ -1,0 +1,10 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {pack,unpack} from './save.js';import {fresh} from './game/engine.js';
+const G=fresh({name:'가 "나"',goal:"A&B's",turn:7,at:5,uid:'u1',lastEx:3,m:{k1:{v:12}},rev:{'k1:q:0:1':{n:0,d:'2027-01-02'}},past:[{k:'m',n:'6월',w:3,u:['m1'],d:'2027-06-01'}]});
+const P={S:{P:{who:'g3'},done:{a:1},mine:{},tests:[{id:1}],at:9,uid:'u1'},draft:{cur:{k:3},tar:{}},T:{name:'x',g:{},w:{},u:{}}};
+test('저장 파일은 계정 번호만 빼고 그대로 돌아온다',()=>{const r=unpack('\uFEFF'+pack(G,P,77));assert.equal(r.at,77);const {uid,...g}=G;assert.deepEqual(r.game,{...g,name:'가 ”나”'});assert.equal(r.plan.S.uid,undefined);assert.deepEqual(r.plan.S.done,{a:1});assert.deepEqual(r.plan.T,P.T);assert.equal(G.uid,'u1')});
+test('안 쓴 쪽은 비워 둔다',()=>{assert.equal(unpack(pack(G,{S:{}})).plan,null);assert.equal(unpack(pack(null,P)).game,null);assert.throws(()=>unpack(pack(null,null)))});
+test('다른 파일과 망가진 파일은 거절한다',()=>{const f=(o,p={})=>JSON.stringify({app:'suneung28',v:1,game:{...G,...o},plan:null,...p});
+ for(const t of ['','{}','[]','null','hello',f({},{app:'x'}),f({},{v:2}),f({turn:'3'}),f({turn:-1}),f({m:[]}),f({m:{k1:{v:'<img>'}}}),f({past:{}}),f({past:[{k:'z'}]}),f({rev:{a:1}}),f({hp:null}),f({},{plan:{}}),f({},{plan:{S:{tests:{}}}})])assert.throws(()=>unpack(t),undefined,t);
+ assert.doesNotThrow(()=>unpack(f({})))});
+test('태그는 글자로 바꾼다',()=>{const r=unpack(pack({...G,name:'<img src=x onerror="a">',seen:{'<b>':1}},null));assert.ok(!/[<>]/.test(JSON.stringify(r)))});
