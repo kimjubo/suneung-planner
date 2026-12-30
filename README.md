@@ -5,7 +5,7 @@
 - `<suneung-planner>`: 등급 차이로 만드는 47주 계획과 성적 추적
 - `<suneung-game>`: 개념 수업, 문제, 실험, 듣기, 복습, 모의시험이 든 공부 게임 "시장 2층 수능반"
 
-`app.html`은 둘을 합친 페이지다.
+`index.html`은 둘을 합친 페이지다. https://kimjubo.github.io/suneung-planner/ 에서 바로 쓸 수 있다.
 
 ## 화면째 붙이기
 

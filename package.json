@@ -13,7 +13,7 @@
   "files": [
     "planner.js",
     "core.js",
-    "app.html",
+    "index.html",
     "game"
   ],
   "scripts": {
