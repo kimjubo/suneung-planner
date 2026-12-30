@@ -1,7 +1,7 @@
 // <suneung-game> 웹 컴포넌트. 화면과 스타일은 shadow DOM 안에만 있다.
 import katex from './vendor/katex.js';
 import * as X from './engine.js';
-import {CAST,OPEN,PHASE,END,PAST} from './data/story.js';
+import {CAST,OPEN,PHASE,END,PAST} from './data/story.js';import {EASY} from './data/easy/index.js';
 import {W} from './data/index.js';
 import {LABS} from './labs.js';
 import {iso,today,diff,EXAM,nowW,md,D,EV} from '../core.js';
@@ -12,6 +12,8 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 /** $수식$은 MathML로, 나머지는 글자로 */
 const rich=s=>String(s).split(/(\$\$[^$]+\$\$|\$[^$]+\$)/).map(p=>{if(p[0]!=='$'||p.length<3)return esc(p).replace(/(^|[^_])__([^_]+)__(?!_)/g,'$1<u>$2</u>').replace(/\n/g,'<br>');const d=p.startsWith('$$');try{return (d?'<span class="disp">':'')+katex.renderToString(p.replace(/^\$+|\$+$/g,''),{output:'mathml',displayMode:d,throwOnError:true})+(d?'</span>':'')}catch{return esc(p)}}).join('');
 
+/** 쉬운 설명은 필요한 단원 묶음만 불러온다. 못 불러오면 원래 개념 정리를 보여 준다 */
+const easy=async id=>{const f=EASY[id];try{return f&&(await f()).default[id]}catch{return null}};
 /** 문항의 표와 그림 */
 const table=(t,cap)=>t?`<div class="tb"><table>${cap?`<caption>${rich(cap)}</caption>`:''}<thead><tr>${t[0].map(c=>`<th scope="col">${rich(c)}</th>`).join('')}</tr></thead><tbody>${t.slice(1).map(r=>`<tr>${r.map((c,i)=>i?`<td>${rich(c)}</td>`:`<th scope="row">${rich(c)}</th>`).join('')}</tr>`).join('')}</tbody></table></div>`:'';
 const fig=it=>it.svg?`<div class="fig ${+(it.svg.match(/viewBox="[-\d.]+ [-\d.]+ ([\d.]+)/)?.[1]||0)>=520?'big':''}" tabindex="0" role="img" aria-label="${esc(it.alt)}">${it.svg}</div>`:'';
@@ -89,7 +91,11 @@ u{text-underline-offset:5px;text-decoration-thickness:2px}
 @container(max-width:560px){.fig.big{overflow-x:auto}.fig.big svg{width:540px;max-width:none}}
 .fig .ln,.lab .ln{stroke:#111;stroke-width:3;fill:none}.fig .nf{fill:none}.fig .thin{stroke:#aaa;stroke-width:1.5}.fig .dash{stroke:#111;stroke-width:2;stroke-dasharray:6 5;fill:none}.fig .red{stroke:#c8102e;stroke-width:4}.fig .dot{fill:#111}.fig .hol{fill:#fff;stroke:#111;stroke-width:3}.fig .area{fill:#c8102e}
 .fig text{font:600 17px "IBM Plex Sans KR","Malgun Gothic",sans-serif;fill:#111}.fig text.s{font-size:15px}
-.notes details>p{padding:0 0 16px;overflow-x:auto}
+.fig .soft{fill:#ececf0}.fig .pink{fill:#fbdfe4}.fig .gr{fill:#aaa}.fig .ink{fill:#111}.fig .bx{fill:#fff;stroke:#111;stroke-width:2}.fig .bx.soft{fill:#ececf0}.fig .bx.pink{fill:#fbdfe4}.fig .bx.ink{fill:#111}.fig .bx.redl{stroke:#c8102e;stroke-width:3}.fig .bx.none{stroke:none}.fig .bx.cell{stroke-width:1.2}
+.fig.card{max-width:600px;margin-inline:auto;padding:6px}.fig.card text{font-size:16px}.fig.card text.s{font-size:14px}.fig.card text.b{font-size:22px;font-weight:700}.fig.card text.r{fill:#c8102e}.fig.card text.inv{fill:#fff}.fig.card text.g{fill:#666}
+.menu{border-top:3px solid var(--line);counter-reset:c}.menu button{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;width:100%;text-align:left;align-items:center;border:0;border-bottom:1px solid var(--thin);border-radius:0;padding:12px 6px;font-weight:600}.menu button::before{counter-increment:c;content:counter(c);color:var(--sub);font-weight:400}.menu small{color:var(--sub);font-weight:400;font-size:15px}
+.easy{font-size:19px;line-height:1.75;display:grid;gap:12px}.easy p{overflow-x:auto;overflow-y:hidden}.ex{background:var(--tone);padding:14px 18px;overflow-x:auto}.key{font-size:20px;font-weight:700;border-top:3px solid var(--red);padding-top:12px;overflow-x:auto}
+.card h1{font-size:clamp(26px,4.4cqi,38px)}.notes details>p,.notes details>div{padding:0 0 16px;overflow-x:auto}
 .en{font-family:Georgia,"Times New Roman",serif;font-size:18px;word-break:normal}
 .q{font-size:19px;font-weight:600;line-height:1.75;overflow-x:auto;overflow-y:hidden;padding-block:4px}
 .disp{display:block;overflow-x:auto;padding:8px 0}
@@ -173,22 +179,32 @@ export class SuneungGame extends HTMLElement{
   <aside><ul>${[['체력',G.hp],['의지',G.will]].map(([n,v])=>`<li><span>${n}<b>${v}</b></span><span class="meter ${v<30?'low':''}"><i style="width:${v}%"></i></span></li>`).join('')}</ul>
   <div class="links"><button data-a="map">전체 과정표<small>${Object.keys(G.m).length}/${Object.keys(X.UNITS).length}단원</small></button><button data-a="words">영어 낱말<small>${Object.values(G.wd).filter(x=>x.b>0).length}/${W.length}</small></button><button data-a="cast">선생님들</button><button data-a="title">첫 화면</button></div>
   <p class="small sub">${esc(G.name)}의 목표: ${esc(G.goal)||'아직 정하지 않음'}</p></aside></div></main>`,
-  {study:u=>this.lesson(u,true),past:()=>this.past(),review:()=>this.review(),walk:()=>this.walk(),rest:()=>{X.act(G,'rest');this.save();this.hub(['gu','잘 쉬었나. 쉬는 것도 장부에 적는 일이다.'])},map:()=>this.map(),words:()=>this.words(),cast:()=>this.cast(),title:()=>this.title_()});}
+  {study:u=>this.lesson(u,true),past:()=>this.past(),review:()=>this.review(),walk:()=>this.walk(),rest:()=>{X.act(G,'rest');this.save();this.hub(['gu','잘 쉬었나. 쉬는 것도 공부에 들어간다.'])},map:()=>this.map(),words:()=>this.words(),cast:()=>this.cast(),title:()=>this.title_()});}
  walk(){const G=this.#G,L=Object.keys(CAST).sort((a,b)=>(G.bond[a]||0)-(G.bond[b]||0)),w=L[0];X.act(G,'walk');X.bond(G,w,2);this.save();
   const P={gu:'시장 불 꺼지기 전에 한 바퀴 돌자. 셔터 내린 집이 몇인지 세어 봤나?',pyo:'여기 바닥, 제가 깔았어요. 스무 해째 안 들떴습니다.',mun:'밤공기에도 소리가 있어요. 오늘은 바람이 진행을 맡았네요.',oh:'저 가로등, 등대 같지 않아? 길 잃으면 저거 보고 와.',no:'저 오토바이 소리 들려? 셋째 실린더가 아프대.',ji:'막차 보내고 오는 길이에요. 한 정거장만 같이 걸을까요?'};
   this.script([[w,P[w]]],()=>this.hub(),{bg:'arcade',cap:'시장 골목'});}
 
- /** 수업. game이 참이면 게임 시간이 흐른다 */
- lesson(uid,game){const u=X.UNITS[uid],w=X.SUBJ[u.sub].t,c=CAST[w];
-  const e=this.view(`<main class="in"><section class="study"><div class="head"><div><h1>${u.t}</h1><p class="sub">${u.goal}${u.code?`<br><span class="small">교육과정 성취기준 ${u.code}</span>`:''}</p></div><button data-a="back">나가기</button></div>
-  <div class="teach"><div class="face" role="img" aria-label="${c.n}" style="background-image:url('${IMG(w+'.png')}')"></div><p><b>${c.n}</b><br>${esc(c.hi[u.i%3])}</p></div>
-  <div class="lesson">${u.lesson.map(t=>`<p>${rich(t)}</p>`).join('')}</div><p class="pit"><b>자주 틀리는 곳</b><br>${rich(u.pit)}</p>${u.notes?.length?`<div class="notes"><h2>개념 정리</h2>${u.notes.map(([h,b],i)=>`<details ${i?'':'open'}><summary><span>${rich(h)}</span></summary><p>${rich(b)}</p></details>`).join('')}</div>`:''}<div id="labs"></div>
-  <div class="bar">${u.sets?.length?`<button class="go" data-a="go|5">지문 한 편 풀기</button>`:`<button class="go" data-a="go|5">문제 5개 풀기</button><button data-a="go|10">10개</button><button data-a="go|20">20개</button>`}${u.base?`<button class="txt" data-a="skip">${this.#G.skip?.[uid]?'다시 과정에 넣기':'이미 아는 단원이라 건너뛰기'}</button>`:''}</div></section></main>`,{back:()=>game?this.hub():this.map(),go:n=>this.quiz(X.session(this.#G,uid,+n),`${u.t}`,res=>this.after(uid,res,game)),skip:()=>{const s=this.#G.skip??={};s[uid]?delete s[uid]:s[uid]=1;this.save();game?this.hub():this.map()}});
-  (u.lab||'').split(',').filter(Boolean).forEach(k=>{const d=document.createElement('div');d.innerHTML=`<h2>${LABS[k].t}</h2><div></div>`;e.querySelector('#labs').append(d);LABS[k].mount(d.lastElementChild)});}
+ /** 수업. 쉬운 소개와 개념 메뉴. game이 참이면 게임 시간이 흐른다 */
+ async lesson(uid,game,at){const u=X.UNITS[uid],w=X.SUBJ[u.sub].t,c=CAST[w],E=await easy(uid),seen=this.#G.note?.[uid]||{};
+  const leave=()=>game?this.hub():this.map(),n=u.notes||[],L=u.sets?.length?[['지문 한 편 풀기',5]]:[['문제 5개 풀기',5],['10개',10],['20개',20]];
+  const e=this.view(`<main class="in"><section class="study"><div class="head"><h1>${u.t}</h1><button data-a="back">나가기</button></div>
+  <div class="teach"><div class="face" role="img" aria-label="${c.n}" style="background-image:url('${IMG(w+'.png')}')"></div><p><b>${c.n}</b><br>${rich(E?.hi||c.hi[u.i%3])}</p></div>
+  ${n.length?`<h2>개념 정리</h2><p class="sub">하나씩 눌러서 봐. 한 장에 하나만 나와.</p><div class="menu">${n.map(([h],i)=>`<button data-a="card|${i}"><span>${rich(h)}</span><small>${seen[i]?'봤어':''}</small></button>`).join('')}</div>`:''}
+  <p class="pit"><b>자주 틀리는 곳</b><br>${rich(E?.pit||u.pit)}</p>
+  <div class="notes"><details><summary><span>시험 직전에 볼 요약</span></summary><div class="lesson">${u.lesson.map(t=>`<p>${rich(t)}</p>`).join('')}<p class="sub small">배우는 목표: ${u.goal}${u.code?`<br>교육과정 성취기준 ${u.code}`:''}</p></div></details></div><div id="labs"></div>
+  <div class="bar">${L.map(([t,k],i)=>`<button ${i?'':'class="go"'} data-a="go|${k}">${t}</button>`).join('')}${u.base?`<button class="txt" data-a="skip">${this.#G.skip?.[uid]?'다시 과정에 넣기':'이미 아는 단원이라 건너뛰기'}</button>`:''}</div></section></main>`,{back:leave,card:i=>this.card(uid,game,+i),go:k=>this.quiz(X.session(this.#G,uid,+k),u.t,res=>this.after(uid,res,game)),skip:()=>{const s=this.#G.skip??={};s[uid]?delete s[uid]:s[uid]=1;this.save();leave()}});
+  (u.lab||'').split(',').filter(Boolean).forEach(k=>{const d=document.createElement('div');d.innerHTML=`<h2>${LABS[k].t}</h2><div></div>`;e.querySelector('#labs').append(d);LABS[k].mount(d.lastElementChild)});
+  if(at!=null)e.querySelector(`[data-a="card|${at}"]`)?.focus()}
+ /** 개념 한 장: 한 줄 설명, 그림, 쉬운 풀이, 예, 기억할 것 */
+ async card(uid,game,i){const u=X.UNITS[uid],n=u.notes,[h,b]=n[i],E=await easy(uid),k=E?.cards?.[i];
+  const N=this.#G.note??={};(N[uid]??={})[i]=1;this.save();
+  this.view(`<main class="in"><section class="study card"><div class="head"><div><p class="sub">${u.t} ${i+1}/${n.length}</p><h1>${rich(h)}</h1></div><button data-a="menu">목록</button></div>
+  ${k?`<div class="easy"><p><b>${rich(k.s)}</b></p></div><div class="fig card" role="img" aria-label="${esc(k.alt)}">${k.svg}</div><div class="easy">${k.p.map(t=>`<p>${rich(t)}</p>`).join('')}</div>${k.ex?`<div class="ex"><b>예를 들면</b><br>${rich(k.ex)}</div>`:''}<p class="key">${rich(k.r)}</p><div class="notes"><details><summary><span>시험에 나오는 만큼 자세히</span></summary><p>${rich(b)}</p></details></div>`:`<div class="easy"><p>${rich(b)}</p></div>`}
+  <div class="bar">${i?'<button data-a="go|-1">이전</button>':''}${i<n.length-1?`<button class="go" data-a="go|1">다음 개념</button>`:`<button class="go" data-a="quiz">${u.sets?.length?'지문 한 편 풀기':'문제 5개 풀기'}</button>`}</div></section></main>`,{menu:()=>this.lesson(uid,game,i),go:d=>this.card(uid,game,i+ +d),quiz:()=>this.quiz(X.session(this.#G,uid,5),u.t,res=>this.after(uid,res,game))})}
  after(uid,res,game){const G=this.#G,u=X.UNITS[uid],w=X.SUBJ[u.sub].t,n=res.filter(r=>r.ok).length,o=G.m[uid]?.v||0;X.record(G,res);X.bond(G,w,n>=res.length*.8?2:1);if(game&&!G.end)X.act(G,'study',n/res.length);this.save();
   const wrong=res.length-n,v=G.m[uid].v;
   this.view(this.stage(w,n>=res.length*.8?CAST[w].ok:n>=res.length*.4?'반은 넘었어. 틀린 것만 다시 보면 돼.':CAST[w].no,{btn:'',cap:u.t})+`<main class="in"><section class="study"><h1>${res.length}문제 중 ${n}개 맞음</h1><p>${u.t} 실력 ${o} → <b>${v}</b></p>${wrong?`<p>틀린 ${wrong}문제는 오답노트에 넣었어. 내일부터 1일, 3일, 7일, 14일 간격으로 다시 나와.</p>`:''}${v<80?'<p class="sub">한 번에 다 오르지는 않아. 다른 날 다시 맞히면 더 올라.</p>':''}<div class="bar"><button class="go" data-a="hub">교실로</button><button data-a="more">한 번 더 풀기</button></div></section></main>`,{hub:()=>this.hub(),more:()=>this.lesson(uid,false)});}
- review(){const G=this.#G,L=X.due(G).slice(0,10);this.quiz(L,'오답노트',res=>{X.record(G,res);if(!G.end)X.act(G,'review',res.filter(r=>r.ok).length/res.length);this.save();this.hub(['gu',`${res.length}개 중 ${res.filter(r=>r.ok).length}개를 되찾았다. 새던 구멍이 그만큼 줄었어.`])});}
+ review(){const G=this.#G,L=X.due(G).slice(0,10);this.quiz(L,'오답노트',res=>{X.record(G,res);if(!G.end)X.act(G,'review',res.filter(r=>r.ok).length/res.length);this.save();this.hub(['gu',`${res.length}개 중 ${res.filter(r=>r.ok).length}개를 되찾았다. 이제 그만큼은 네 거다.`])});}
 
  /** 문제 풀이. quiet면 끝난 뒤에 한꺼번에 채점한다 */
  quiz(idl,name,done,quiet=false){const L=idl.map(X.item).filter(Boolean),R=[];let i=0,sel=null,last='',top=0;const t0=Date.now();

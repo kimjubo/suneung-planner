@@ -49,6 +49,10 @@ document.body.append(el);
 
 `index.html`의 "저장 파일"에서 게임과 플래너 기록을 JSON 파일 하나로 내려받고 다시 불러온다. 파일을 만들고 검사하는 코드는 `save.js`의 `pack`, `unpack`이다.
 
+## 쉬운 개념 설명
+
+단원마다 개념 메뉴가 있고, 하나를 누르면 그림과 쉬운 풀이가 한 장에 나온다. 글과 그림은 `game/data/easy`에 있고 단원을 열 때 불러온다. 그림은 `game/pic.js`의 함수로 그린다. 고친 뒤에는 `node tools/check-easy.mjs game/data/easy/파일이름.js`로 빠진 내용, 수식 오류, 그림 속 글자 겹침을 검사한다.
+
 ## 계산만 쓰기
 
 `core.js`는 DOM을 쓰지 않아 Node에서도 돈다.
