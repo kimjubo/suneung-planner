@@ -23,7 +23,7 @@ export function item(id){
 }
 export const grade=(it,v)=>it.c?+v===it.a:String(v).trim()!==''&&Number(String(v).trim().replace('−','-'))===it.n;
 
-export const fresh=(p={})=>({v:1,name:p.name||'나',goal:p.goal||'',turn:0,hp:80,will:60,m:{},bond:{},heard:{},rev:{},seen:{},past:[],focus:{},tests:[],wd:{},log:[],ch:0,skip:{},...p});
+export const fresh=(p={})=>({v:1,name:p.name||'나',goal:p.goal||'',turn:0,hp:80,will:60,m:{},bond:{},heard:{},rev:{},seen:{},past:[],focus:{},tests:[],wd:{},log:[],ch:0,skip:{},diag:{},run:{},...p});
 const STEP=[1,3,7,14];
 export const due=(G,d=iso(new Date()))=>Object.keys(G.rev).filter(i=>G.rev[i].d<=d&&item(i));
 

@@ -8,3 +8,7 @@ test('다른 파일과 망가진 파일은 거절한다',()=>{const f=(o,p={})=>
  for(const t of ['','{}','[]','null','hello',f({},{app:'x'}),f({},{v:2}),f({turn:'3'}),f({turn:-1}),f({m:[]}),f({m:{k1:{v:'<img>'}}}),f({past:{}}),f({past:[{k:'z'}]}),f({rev:{a:1}}),f({hp:null}),f({},{plan:{}}),f({},{plan:{S:{tests:{}}}})])assert.throws(()=>unpack(t),undefined,t);
  assert.doesNotThrow(()=>unpack(f({})))});
 test('태그는 글자로 바꾼다',()=>{const r=unpack(pack({...G,name:'<img src=x onerror="a">',seen:{'<b>':1}},null));assert.ok(!/[<>]/.test(JSON.stringify(r)))});
+test('풀던 시험과 잰 등급도 돌아오고, 망가진 것만 비운다',()=>{const run={k:'m',ids:['m1:g:0:1'],p:[2],ans:['3'],sec:[4],at:0,t0:1,end:2,old:0},diag={k:{sc:80,g:4,wrong:[1],ans:[2],d:'2027-01-01'},run:{k:'e',ans:[1,null],end:0}},o=x=>unpack(pack({...G,...x},null)).game;
+ const r=o({run,diag});assert.deepEqual(r.run,run);assert.deepEqual(r.diag,diag);
+ for(const b of [{k:'z'},{ids:[]},{p:[]},{at:9},{end:'x'},{ids:[5]}])assert.deepEqual(o({run:{...run,...b}}).run,{});
+ const d=o({diag:{k:{sc:'9'},m:diag.k,run:{k:'c'}}}).diag;assert.deepEqual(d,{m:diag.k})});

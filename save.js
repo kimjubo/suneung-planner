@@ -23,6 +23,10 @@ export function unpack(text){
   if(!Object.values(g.m||{}).every(m=>obj(m)&&Number.isFinite(m.v)))bad();
   if(!Object.values(g.rev||{}).every(r=>obj(r)&&typeof r.d==='string'))bad();
   if(!(g.past||[]).every(r=>obj(r)&&'kmesc'.includes(r.k)&&r.k)||!(g.tests||[]).every(obj))bad();
+  const run=g.run,dr=g.diag?.run;
+  if(run&&Object.keys(run).length&&!('kmesc'.includes(run.k)&&['ids','p','ans','sec'].every(k=>Array.isArray(run[k])&&run[k].length===run.ids.length)&&run.ids.every(i=>typeof i==='string')&&[...run.p,...run.sec,run.at,run.t0,run.end].every(Number.isFinite)&&run.at>=0&&run.at<run.ids.length))g.run={};
+  if(dr&&!(obj(dr)&&'kme'.includes(dr.k)&&Array.isArray(dr.ans)&&Number.isFinite(dr.end)))delete g.diag.run;
+  for(const k of 'kme')if(g.diag?.[k]&&!(obj(g.diag[k])&&Number.isFinite(g.diag[k].sc)&&Number.isFinite(g.diag[k].g)&&Array.isArray(g.diag[k].ans)))delete g.diag[k];
   delete g.uid;
  }
  if(p){

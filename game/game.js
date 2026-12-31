@@ -3,7 +3,7 @@ import katex from './vendor/katex.js';
 import * as X from './engine.js';
 import {CAST,OPEN,PHASE,END,PAST} from './data/story.js';import {EASY} from './data/easy/index.js';
 import {W} from './data/index.js';
-import {LABS} from './labs.js';
+import {LABS} from './labs.js';import * as Q from './exam-ui.js';
 import {iso,today,diff,EXAM,nowW,md,D,EV} from '../core.js';
 
 const IMG=n=>new URL('./img/'+n,import.meta.url).href;
@@ -20,6 +20,7 @@ const fig=it=>it.svg?`<div class="fig ${+(it.svg.match(/viewBox="[-\d.]+ [-\d.]+
 /** 긴 줄은 문단으로 보고 첫 줄을 들여쓴다. 짧은 줄(시, 대본)은 그대로 둔다 */
 const para=s=>String(s).split('\n').map(l=>l.length>60&&!/^[^:.]{1,12}: /.test(l)?`<div class="pa">${rich(l)}</div>`:l?`<div>${rich(l)}</div>`:'<br>').join('');
 const read=(it,en=it.sub==='e')=>it.s?`<div class="passage ${en?'en':''}" ${en?'lang="en"':''}>${para(it.s)}${it.src?`<p class="small sub">${esc(it.src)}</p>`:''}</div>`:'';
+const KIT={esc,rich,table,fig,read,IMG,key:it=>it.say.map(x=>x[1]).join('').slice(0,60)};
 /** 기본 저장: 브라우저 localStorage */
 export const gameStore=(key='suneung28-game')=>({load(){try{return JSON.parse(localStorage.getItem(key))}catch{return null}},save(s){try{localStorage.setItem(key,JSON.stringify(s))}catch{}}});
 /** 기본 음성: 브라우저에 들어 있는 영어 목소리 */
@@ -122,7 +123,12 @@ label.f{display:grid;gap:4px;font-weight:700}
 .lab input{width:100%;height:44px;accent-color:var(--ink)}.ctrls{display:grid;gap:6px}
 .labok{color:var(--red);font-weight:700}.labok:empty{display:none}
 .units li{display:grid;grid-template-columns:minmax(0,1fr) 92px 88px;gap:6px 14px;align-items:center;border-top:1px solid var(--thin);padding:10px 0}
-.units button{padding:6px 10px}
+.units button{padding:6px 10px}.units.wide3 li{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) 104px}
+.steps{display:grid;gap:16px;counter-reset:s;margin:0 0 20px}.steps li{counter-increment:s;padding-left:44px;position:relative}.steps li::before{content:counter(s);position:absolute;left:0;top:0;font:400 28px/1.1 "Black Han Sans","IBM Plex Sans KR",sans-serif}
+.omrbar{position:sticky;top:0;z-index:3;background:var(--bg);display:flex;align-items:center;gap:8px 16px;padding:8px 0;margin-bottom:14px;border-bottom:3px solid var(--line)}.omrbar h1{font-size:24px;flex:1}.omrbar #ck{font-size:22px;font-variant-numeric:tabular-nums}.omrbar .late,.mk2{color:var(--red)}
+.omr{columns:290px;column-gap:32px;margin-bottom:20px}.omr>div{break-inside:avoid;display:grid;grid-template-columns:32px repeat(5,44px);gap:6px;align-items:center;border-bottom:1px solid var(--thin);padding:4px 0}.omr>div:nth-child(5n){border-bottom:2px solid var(--line)}
+.omr button{width:34px;height:44px;min-height:44px;margin:auto;padding:0;border-radius:50%;font-weight:600}.omr [aria-pressed=true]{background:var(--ink);color:var(--bg)}.omr input{grid-column:2/5;min-height:44px}
+.pal{display:grid;grid-template-columns:repeat(auto-fill,minmax(46px,1fr));gap:6px;margin-bottom:12px}.pal button{padding:0}.pal .on{background:var(--ink);color:var(--bg)}.pal [aria-current]{outline:3px solid var(--red);outline-offset:1px}#pal{border-bottom:2px solid var(--line);padding-bottom:16px;margin-bottom:16px}
 summary{cursor:pointer;min-height:48px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:700;border-top:2px solid var(--line);list-style:none}
 summary::-webkit-details-marker{display:none}summary::before{content:'+';width:16px}details[open]>summary::before{content:'−'}summary span{flex:1}
 .wk{display:flex;gap:12px;align-items:center;margin-bottom:12px}
@@ -175,11 +181,11 @@ export class SuneungGame extends HTMLElement{
   const can=X.canWork(G),nx=X.nextExam(G.turn),dn=X.due(G).length,sp=Object.keys(CAST),who=msg?.[0]||(can?sp[G.turn%6]:'gu'),line=msg?.[1]||(can?CAST[who].hi[G.turn%3]:'지금 상태로 더 하면 밑지는 장사다. 오늘은 쉬어.');
   this.view(this.stage(who,line,{btn:'',cap:G.end?'<span>졸업 후 자유 공부</span>':`<span>${now.label}</span><span>수능까지 <b>${now.left}주</b></span>${nx?`<span>${nx.n}까지 ${Math.ceil((nx.t-G.turn)/2)}주</span>`:''}`})+
   `<main class="in"><div class="hub"><section><h2>${G.end?'오늘은 뭘 할까?':(G.turn%2?'이번 주말, ':'이번 주, ')+'뭘 할까?'}</h2><div class="sub5">${Object.entries(X.SUBJ).map(([k,s])=>{const u=X.UNITS[X.next(G,k)],p=X.power(G,k);return `<button data-a="study|${u.id}" ${can?'':'disabled'}><strong>${s.n}</strong><span>${u.t}${G.focus[u.id]?'<br><span class="small" style="color:var(--red)">기출에서 틀린 단원</span>':G.m[u.id]?'<br><span class="small sub">다시 하기</span>':''}</span><span class="m">실력 ${p}<span class="meter"><i style="width:${p}%"></i></span></span></button>`}).join('')}</div>
-  <div class="cmds"><button data-a="past" ${can?'':'disabled'}>기출 방<small>공식 기출을 시간 재고 풀기</small></button><button data-a="review" ${dn&&can?'':'disabled'}>오답노트 ${dn}개<small>${dn?'오늘 다시 볼 문제':'오늘은 비었어'}</small></button><button data-a="walk">시장 한 바퀴<small>의지가 오르고 친해져</small></button><button data-a="rest">푹 쉬기<small>체력이 돌아와</small></button></div></section>
+  ${Q.measured(G).length?'':'<p class="note" style="margin-top:20px"><b>아직 네 등급을 안 쟀어.</b> 지금 어디쯤인지 알아야 뭘 먼저 할지 정할 수 있어.</p>'}<div class="cmds"><button class="${Q.measured(G).length?'':'go'}" data-a="diag">내 등급 재기<small>${Q.measured(G).length?Q.measured(G).map(k=>`${X.SUBJ[k].n} ${G.diag[k].g}`).join(', ')+'등급쯤':'2027 수능 풀고 채점하기'}</small></button><button data-a="mock">실전 모의고사<small>${G.run.k?'풀던 시험이 있어':'진짜 문항 수와 시간으로'}</small></button><button data-a="past" ${can?'':'disabled'}>기출 방<small>공식 기출을 시간 재고 풀기</small></button><button data-a="review" ${dn&&can?'':'disabled'}>오답노트 ${dn}개<small>${dn?'오늘 다시 볼 문제':'오늘은 비었어'}</small></button><button data-a="walk">시장 한 바퀴<small>의지가 오르고 친해져</small></button><button data-a="rest">푹 쉬기<small>체력이 돌아와</small></button></div></section>
   <aside><ul>${[['체력',G.hp],['의지',G.will]].map(([n,v])=>`<li><span>${n}<b>${v}</b></span><span class="meter ${v<30?'low':''}"><i style="width:${v}%"></i></span></li>`).join('')}</ul>
   <div class="links"><button data-a="map">전체 과정표<small>${Object.keys(G.m).length}/${Object.keys(X.UNITS).length}단원</small></button><button data-a="words">영어 낱말<small>${Object.values(G.wd).filter(x=>x.b>0).length}/${W.length}</small></button><button data-a="cast">선생님들</button><button data-a="title">첫 화면</button></div>
   <p class="small sub">${esc(G.name)}의 목표: ${esc(G.goal)||'아직 정하지 않음'}</p></aside></div></main>`,
-  {study:u=>this.lesson(u,true),past:()=>this.past(),review:()=>this.review(),walk:()=>this.walk(),rest:()=>{X.act(G,'rest');this.save();this.hub(['gu','잘 쉬었나. 쉬는 것도 공부에 들어간다.'])},map:()=>this.map(),words:()=>this.words(),cast:()=>this.cast(),title:()=>this.title_()});}
+  {study:u=>this.lesson(u,true),past:()=>this.past(),diag:()=>Q.diag(this,G,KIT),mock:()=>Q.mock(this,G,KIT),review:()=>this.review(),walk:()=>this.walk(),rest:()=>{X.act(G,'rest');this.save();this.hub(['gu','잘 쉬었나. 쉬는 것도 공부에 들어간다.'])},map:()=>this.map(),words:()=>this.words(),cast:()=>this.cast(),title:()=>this.title_()});}
  walk(){const G=this.#G,L=Object.keys(CAST).sort((a,b)=>(G.bond[a]||0)-(G.bond[b]||0)),w=L[0];X.act(G,'walk');X.bond(G,w,2);this.save();
   const P={gu:'시장 불 꺼지기 전에 한 바퀴 돌자. 셔터 내린 집이 몇인지 세어 봤나?',pyo:'여기 바닥, 제가 깔았어요. 스무 해째 안 들떴습니다.',mun:'밤공기에도 소리가 있어요. 오늘은 바람이 진행을 맡았네요.',oh:'저 가로등, 등대 같지 않아? 길 잃으면 저거 보고 와.',no:'저 오토바이 소리 들려? 셋째 실린더가 아프대.',ji:'막차 보내고 오는 길이에요. 한 정거장만 같이 걸을까요?'};
   this.script([[w,P[w]]],()=>this.hub(),{bg:'arcade',cap:'시장 골목'});}
@@ -250,7 +256,7 @@ export class SuneungGame extends HTMLElement{
 
  past(){const G=this.#G;let k='k',left=0;
   const show=()=>{const [n,h,min]=PAST.how[k],s=X.SUBJ[k];
-  const e=this.view(`<main class="in"><section class="study"><div class="head"><h1>기출 방</h1><button data-a="back">나가기</button></div>
+  const e=this.view(`<main class="in"><section class="study"><div class="head"><h1>기출 방</h1><button data-a="back">나가기</button></div><p class="note">2027학년도 수능은 <button class="txt" data-a="diag">내 등급 재기</button>에서 풀면 채점까지 해 줘.</p>
   <p>평가원과 EBSi가 공개한 원본으로 풀어. 문항을 여기 옮겨 싣지는 않았어.</p>
   <ul class="units">${PAST.links.map(([t,u])=>`<li style="display:block"><a href="${u}" target="_blank" rel="noopener">${t}</a></li>`).join('')}</ul>
   <label class="f">과목<select id="sb">${Object.entries(PAST.how).map(([x,v])=>`<option value="${x}" ${x===k?'selected':''}>${v[0]} (${v[2]}분)</option>`).join('')}</select></label>
@@ -258,8 +264,8 @@ export class SuneungGame extends HTMLElement{
   <h2>채점하고 적기</h2><div class="grid2"><label class="f">어떤 시험<input type="text" id="ex" maxlength="30" placeholder="예: 2027학년도 수능"></label><label class="f">틀린 문항 수<input type="number" id="wr" min="0" max="45" inputmode="numeric"></label></div>
   ${s?`<p><b>틀린 문항이 있는 단원</b></p><div class="checks">${X.ids(k).map(u=>`<label><input type="checkbox" value="${u}">${X.UNITS[u].t}</label>`).join('')}</div>`:''}
   <p id="er" role="status"></p><div class="bar"><button class="go" data-a="save">기록하고 약점에 넣기</button></div>
-  ${G.past.length?`<h2>지난 기록</h2><ul class="units">${[...G.past].reverse().slice(0,10).map(p=>`<li style="display:block"><b>${PAST.how[p.k][0]}</b> ${esc(p.n)}, 틀린 문항 ${p.w}개 <span class="small sub">${p.d}</span></li>`).join('')}</ul>`:''}</section></main>`,
-  {back:()=>this.hub(),start:b=>{clearInterval(this.tm);const end=Date.now()+min*6e4;b.textContent='처음부터 다시 재기';const t=()=>{left=Math.max(0,Math.round((end-Date.now())/1e3));const c=e.querySelector('#ck');if(!c)return clearInterval(this.tm);c.textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');if(!left){clearInterval(this.tm);e.querySelector('#er').textContent='시간 끝. 연필 놓고 채점하자.'}};t();this.tm=setInterval(t,500)},
+  ${G.past.length?`<h2>지난 기록</h2><ul class="units">${[...G.past].reverse().slice(0,10).map(p=>`<li style="display:block"><b>${PAST.how[p.k][0]}</b> ${esc(p.n)}, ${p.sc!=null?`${esc(p.sc)}점, `:''}틀린 문항 ${p.w}개 <span class="small sub">${p.d}</span></li>`).join('')}</ul>`:''}</section></main>`,
+  {back:()=>this.hub(),diag:()=>Q.diag(this,G,KIT),start:b=>{clearInterval(this.tm);const end=Date.now()+min*6e4;b.textContent='처음부터 다시 재기';const t=()=>{left=Math.max(0,Math.round((end-Date.now())/1e3));const c=e.querySelector('#ck');if(!c)return clearInterval(this.tm);c.textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');if(!left){clearInterval(this.tm);e.querySelector('#er').textContent='시간 끝. 연필 놓고 채점하자.'}};t();this.tm=setInterval(t,500)},
    save:()=>{const w=e.querySelector('#wr').value;if(w===''||!(+w>=0&&+w<=45)||!Number.isInteger(+w)){e.querySelector('#er').textContent='틀린 문항 수를 0부터 45 사이로 적어 줘.';return}
     const us=[...e.querySelectorAll('.checks input:checked')].map(i=>i.value);us.forEach(u=>G.focus[u]=(G.focus[u]||0)+2);G.past.push({k,n:e.querySelector('#ex').value.trim()||'기출',w:+w,u:us,d:iso(today())});if(G.past.length>200)G.past.shift();if(!G.end)X.act(G,'past');this.save();
     this.hub(['gu',us.length?`적었다. ${X.UNITS[us[0]].t}부터 수업을 다시 듣자. 과목 목록 맨 앞에 올려 뒀어.`:'적었다. 진짜 시험지를 상대한 날은 장부에 별표를 친다.'])}});
