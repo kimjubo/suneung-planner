@@ -1,10 +1,10 @@
 // 게임과 학습의 규칙. DOM을 쓰지 않는다.
-import {K,M,H,E,S,C} from './data/index.js';
+import {K,M,H,TOP,E,S,C} from './data/index.js';
 import {rng} from './data/rng.js';
 import {D,add,diff,iso,W0,NW,nowW,PH,phase} from '../core.js';
 
 export const SUBJ={k:{n:'국어',t:'mun',U:K},m:{n:'수학',t:'pyo',U:M},e:{n:'영어',t:'oh',U:E},s:{n:'사회',t:'ji',U:S},c:{n:'과학',t:'no',U:C}};
-export const UNITS={};for(const k in SUBJ)SUBJ[k].U.forEach((u,i)=>UNITS[u.id]={...u,sub:k,i,fixed:[...(u.sets||[]).flatMap((s,g)=>s.qs.map(q=>({...q,s:s.txt,src:s.src,g}))),...(u.qs||[])],gens:u.gens||[],hard:H[u.id]||[]});
+export const UNITS={};for(const k in SUBJ)SUBJ[k].U.forEach((u,i)=>UNITS[u.id]={...u,sub:k,i,fixed:[...(u.sets||[]).flatMap((s,g)=>s.qs.map(q=>({...q,s:s.txt,src:s.src,g}))),...(u.qs||[])],gens:u.gens||[],hard:H[u.id]||[],top:TOP[u.id]||[]});
 export const ids=k=>SUBJ[k].U.map(u=>u.id);
 const clamp=(v,a=0,b=100)=>Math.max(a,Math.min(b,v));
 
@@ -16,8 +16,8 @@ export const josa=s=>s.replace(/(\\frac\d|\^)?(\d)(\$?)(으로|[를을가이는�
 const ordered=c=>[/^[①-⑤]$/,/^[㉠-㉭ⓐ-ⓔ㉮-㉲]$/,/^\([a-e]\)$/,/^[ㄱ-ㅁ](, ?[ㄱ-ㅁ])*$/,/^\([A-D]\)( ?[-–] ?\([A-D]\))+$/].some(r=>c.every(x=>r.test(x)));
 export function item(id){
  const [uid,kind,i,seed]=id.split(':'),u=UNITS[uid];if(!u)return null;
- const r=rng(+seed||1),x=kind==='q'?u.fixed[+i]:(kind==='h'?u.hard:u.gens)[+i]?.(r);if(!x)return null;
- const it={id,unit:uid,sub:u.sub,hard:kind==='h',...x};if(kind!=='q'){it.q=josa(it.q);it.why=josa(it.why)}
+ const r=rng(+seed||1),x=kind==='q'?u.fixed[+i]:(kind==='t'?u.top:kind==='h'?u.hard:u.gens)[+i]?.(r);if(!x)return null;
+ const it={id,unit:uid,sub:u.sub,hard:kind==='h'||kind==='t',top:kind==='t',...x};if(kind!=='q'){it.q=josa(it.q);it.why=josa(it.why);if(it.hint)it.hint=josa(it.hint)}
  if(x.c){const c=ordered(x.c)?[...x.c].sort((a,b)=>/^[ㄱ-ㅎ]/.test(a)&&a.length-b.length||(a<b?-1:1)):rng((+seed||1)*31+7).shuffle(x.c);it.c=c;it.a=c.indexOf(x.c[0])}
  return it;
 }
@@ -36,6 +36,7 @@ export function session(G,uid,n=5,d=iso(new Date()),seed=Date.now()){
  const out=due(G,d).filter(i=>i.startsWith(uid+':')).slice(0,Math.ceil(n*.4));
  const push=i=>{if(out.length<n&&!out.some(x=>x.split(':').slice(0,3).join()===i.split(':').slice(0,3).join()))out.push(i)};
  const lv=G.m[uid]?.v||0;
+ if(u.top.length&&lv>=75)old('t',u.top).slice(0,Math.max(1,Math.round(n*.2))).forEach(i=>push(`${uid}:t:${i}:${s()}`));
  if(u.hard.length&&lv>=50)old('h',u.hard).slice(0,Math.max(2,Math.round(n*(lv>=75?.8:.5)))).forEach(i=>push(`${uid}:h:${i}:${s()}`));
  const g=old('g',u.gens).map(i=>`${uid}:g:${i}:${s()}`),f=old('q',u.fixed).map(i=>`${uid}:q:${i}:${s()}`);
  (u.sub==='m'?g:[...g.slice(0,Math.ceil(n/5)),...f]).forEach(push);
@@ -43,13 +44,19 @@ export function session(G,uid,n=5,d=iso(new Date()),seed=Date.now()){
  // 기초 단원은 쉬운 틀부터 차례로 푼다
  return u.base?out.sort((a,b)=>a.split(':')[2]-b.split(':')[2]):out;
 }
+/** 수학 4점 훈련. 안 푼 틀부터, 단원이 겹치지 않게 고른다 */
+export function tops(G,uid,n=3,seed=Date.now()){
+ const r=rng(seed),at=k=>G.seen[k]||'',L=r.shuffle((uid?[uid]:ids('m')).flatMap(u=>UNITS[u].top.map((_,i)=>`${u}:t:${i}`))).sort((a,b)=>at(a)<at(b)?-1:at(a)>at(b)?1:0),out=[],us=new Set;
+ for(const strict of [1,0])for(const k of L){const u=k.split(':')[0];if(out.length>=n||out.includes(k)||strict&&us.has(u))continue;us.add(u);out.push(k)}
+ return out.map(k=>`${k}:${r.int(1,2**31-1)}`);
+}
 /** 채점 결과를 기록한다. res는 [{id, ok}] */
 export function record(G,res,d=iso(new Date())){
  const by={};for(const x of res){const {ok}=x,id=x.id.split(':')[1]==='q'?x.id.split(':').slice(0,3).join(':')+':1':x.id;
-  const uid=id.split(':')[0],key=id.split(':').slice(0,3).join(':');(by[uid]??=[]).push({ok,h:id.split(':')[1]==='h'});
+  const uid=id.split(':')[0],key=id.split(':').slice(0,3).join(':');(by[uid]??=[]).push({ok,h:'ht'.includes(id.split(':')[1])});
   G.seen[key]=d;
   const p=G.rev[id];
-  if(!ok)G.rev[id]={b:0,d:iso(add(D(d),1))};
+  if(!ok||x.hint)G.rev[id]={b:0,d:iso(add(D(d),1))};
   else if(p){const b=p.b+1;if(b>=STEP.length)delete G.rev[id];else G.rev[id]={b,d:iso(add(D(d),STEP[b]))}}
  }
  for(const u in by){const w=by[u].reduce((a,x)=>a+(x.h?1.4:1),0),s=100*by[u].reduce((a,x)=>a+(x.ok?(x.h?1.4:1):0),0)/w,o=G.m[u],k=Math.min(.6,by[u].length*.12);

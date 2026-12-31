@@ -22,7 +22,7 @@ export function build(G,k,seed=Date.now()){
  const r=rng(seed),out=[],used=new Set,at=(u,t,i)=>G.seen[`${u}:${t}:${i}`]||'';
  const put=(u,t,i,p=2)=>{used.add(`${u}:${t}:${i}`);out.push({id:`${u}:${t}:${i}:${r.int(1,2**31-1)}`,p})};
  const old=(u,t,L)=>r.shuffle(L.filter(i=>!used.has(`${u}:${t}:${i}`))).sort((a,b)=>at(u,t,a)<at(u,t,b)?-1:at(u,t,a)>at(u,t,b)?1:0);
- const all=(u,t)=>(t==='q'?UNITS[u].fixed:t==='h'?UNITS[u].hard:UNITS[u].gens).map((_,i)=>i);
+ const all=(u,t)=>(t==='q'?UNITS[u].fixed:t==='t'?UNITS[u].top:t==='h'?UNITS[u].hard:UNITS[u].gens).map((_,i)=>i);
  // 지문 하나를 골라 앞에서부터 n문항. 가장 오래전에 푼 지문이 먼저다
  const set=(u,n)=>{const F=UNITS[u].fixed,g=r.shuffle(UNITS[u].sets.map((_,g)=>g)).sort((a,b)=>{const m=g=>at(u,'q',F.findIndex(q=>q.g===g));return m(a)<m(b)?-1:m(a)>m(b)?1:0})[0],L=all(u,'q').filter(i=>F[i].g===g),
    three=L.filter(i=>/<보기>/.test(F[i].q)).slice(0,1),rest=L.filter(i=>!three.includes(i)),pick=[...rest.slice(0,n-three.length),...three].sort((a,b)=>a-b);pick.forEach(i=>put(u,'q',i,three.includes(i)?3:2))};
@@ -34,7 +34,7 @@ export function build(G,k,seed=Date.now()){
   let n=out.filter(x=>x.p===3).length;for(const x of [...out].reverse()){if(n<10&&x.p===2){x.p=3;n++}else if(n>10&&x.p===3){x.p=2;n--}}
  }else if(k==='m'){
   const M=ids('m').filter(u=>u[0]==='m'),deal=(t,c)=>{const L=[];[[M.slice(0,5),c[0]],[M.slice(5,10),c[1]],[M.slice(10),c[2]]].forEach(([U,n])=>{const S=r.shuffle(U);for(let i=0;i<n;i++)L.push(S[i%S.length])});return L.sort((a,b)=>M.indexOf(a)-M.indexOf(b)).map(u=>[u,t])};
-  deal('g',[6,6,5]).forEach(([u,t],i)=>put(u,t,old(u,t,all(u,t))[0],3));deal('h',[5,5,3]).forEach(([u,t])=>put(u,t,old(u,t,all(u,t))[0],4));
+  deal('g',[6,6,5]).forEach(([u,t],i)=>put(u,t,old(u,t,all(u,t))[0],3));for(const [t,c] of [['h',[2,2,1]],['t',[3,3,2]]])deal(t,c).forEach(([u,t])=>put(u,t,old(u,t,all(u,t))[0],4));
   [0,6,12].forEach(i=>out[i].p=2);out.sort((a,b)=>a.p-b.p);
  }else if(k==='e'){
   const q=(u,re,no)=>{const F=UNITS[u].fixed;return old(u,'q',all(u,'q').filter(i=>re.test(F[i].q)&&!no?.test(F[i].q)))[0]??all(u,'q').find(i=>re.test(F[i].q))},one=(u,re,no)=>put(u,'q',q(u,re,no));

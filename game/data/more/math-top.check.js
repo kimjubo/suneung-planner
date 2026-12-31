@@ -1,0 +1,47 @@
+// math-top.js의 정답을 전수 세기와 수치 계산으로 다시 구한다. 문제에 적힌 조건만 쓰고 풀이의 공식은 쓰지 않는다.
+const near=(a,b,e=1e-7)=>Math.abs(a-b)<e,int=(f,a,b,n=4000)=>{const h=(b-a)/n;let s=f(a)+f(b);for(let i=1;i<n;i++)s+=f(a+i*h)*(i%2?4:2);return s*h/3};
+const frac=v=>{for(let p=1;p<60000;p++){const q=Math.round(v*p);if(Math.abs(q/p-v)<1e-11)return p+q}},one=L=>{const S=[...new Set(L.map(x=>Math.round(x*1e4)/1e4))];if(S.length!==1)throw Error('답이 '+S.length+'개: '+S.slice(0,5));return S[0]};
+const isN=x=>x>.5&&near(x,Math.round(x)),R=(a,b,s=1)=>{const o=[];for(let x=a;x<=b+1e-9;x+=s)o.push(Math.round(x*1e6)/1e6);return o},add=L=>L.reduce((a,b)=>a+b,0);
+const cross=(f,lo,hi,n=6000)=>{const z=[];let p=lo-1e-4*Math.SQRT2,v=f(p);const h=(hi-lo)/n;for(let i=1;i<=n;i++){const x=p+h,w=f(x);if(v*w<0){let a=p,b=x;for(let j=0;j<60;j++){const m=(a+b)/2;f(a)*f(m)<=0?b=m:a=m}z.push((a+b)/2)}p=x;v=w}return z};
+const cubic=(b,c,d)=>x=>((x+b)*x+c)*x+d,dc=(b,c)=>x=>(3*x+2*b)*x+c,cdf=z=>.5+int(t=>Math.exp(-t*t/2)/Math.sqrt(2*Math.PI),0,z,400);
+const zOf=q=>[.5,1,1.5,2].find(z=>near(.5-(cdf(z)-.5),q,1e-4));const UP={.5:.3085,1:.1587,1.5:.0668,2:.0228};
+export default {
+m1:[({N})=>{let c=0,M=0;for(let a=1;a<N;a++)for(let b=1;a+b<=N;b++){const v=Math.log(a)/Math.log(4)+Math.log2(b);if(isN(v)){c++;M=Math.max(M,Math.round(v))}}return c+M},
+ ({K,L})=>{let c=0;for(let m=2;m<=L;m++)for(let n=2;n<=L;n++)if(near(K/m+K/n,Math.round(K/m+K/n)))c++;return c},
+ ({k,c})=>{const o=[];for(let a=2;a<=60;a++)for(let b=a+1;b<=1000;b++){const t=Math.log(b)/Math.log(a);if(near(t+k/t,k+1,1e-9)&&near(b*Math.log(a),c*a*Math.log(b),1e-6))o.push(a+b)}return one(o)}],
+m2:[({k,b,N})=>{let P=1;for(let a=1;a<=2**k*3;a++){let c=0;for(let t=1;t<=2**k*3+5;t++){const S=new Set;for(const v of [a+t,a-t])if(v>0&&Math.log2(v)<k)S.add(v);const x=2**(t-b)+k-1;if(x>=k)S.add('r');if(S.size===3)c++}if(c===N)P*=a}return P},
+ ({M,c})=>{let n=0;for(let x=-2;x<=M+c+2;x++)for(let y=1;y<=2**M;y++)if(y<=2**x&&y>=2**(x-c))n++;return n},
+ ({a,c})=>{const f=x=>Math.log(x)/Math.log(a)-c,k=cross(u=>f(2**u*2)-2*f(2**u),-3,14).map(u=>2**u);return one(k.map(k=>.5*f(2*k)*k))}],
+m3:[({n,h,s})=>{const o=[];for(const a of [s,...R(.1,1.5,.1).map(v=>v*s)]){const S=new Set;const M=24*n;for(let i=0;i<M;i++){const x=2*Math.PI*i/M,v=Math.sin(n*x);if(near(2*v*v-(2*a+h)*v+h*a,0))S.add(i)}let c=S.size;if(Math.abs(a)<1-1e-9){const g=x=>Math.sin(n*x)-a;c=cross(x=>g(x),1e-3,2*Math.PI+1e-3,4000).length+(near(a,h/2)?0:2*n)}if(c===3*n)o.push(frac(add([...S])*2/M))}return one(o)},
+ ({p,q,K})=>{const BC2=p*p+q*q-p*q,Rr=Math.sqrt(BC2/3),B=2*Math.PI/3,A=Math.sqrt(3)/4*p*q;const g=t=>{const x=2*Rr*Math.sin(t),y=2*Rr*Math.sin(Math.PI-B-t);return A+.5*x*y*Math.sin(B)-K*Math.sqrt(3)/4};return one(cross(g,1e-3,Math.PI/3-1e-3).map(t=>p+q+2*Rr*(Math.sin(t)+Math.sin(Math.PI/3-t))))},
+ ({N,b:b0,S})=>{const o=[];for(let b=1;b<=40;b++){if(b*N*N!==b0*N*N)continue;for(let a=1;a<=60;a++)for(const u of [cross(u=>(b-2*u)-4*u,.001,b/2-.001)[0]]){const k=a*Math.sin(Math.PI*u/b);if(near(.5*(b-2*u)*(a-k),S,1e-6))o.push(a+b+k)}}return one(o)}],
+m4:[({m,D})=>{let s=0;for(let d=-60;d<0;d++)for(let a=-50;a<=400;a++){const t=i=>a+(i-1)*d;let S=0,M=-1e9,Sm,T=0;for(let i=1;i<=460;i++){S+=t(i);if(i===m)Sm=S;M=Math.max(M,S);if(i<=2*m)T+=Math.abs(t(i));if(i>m&&t(i)<0)break}for(let i=m+1;i<=2*m;i++);let T2=0;for(let i=1;i<=2*m;i++)T2+=Math.abs(t(i));if(M<=Sm&&T2===D*m*m)s+=a}return s},
+ ({g,h,k,N})=>{let s=0;for(let a=1;a<=N;a++){let c=0;for(let i=0;i<12;i++)if(a*g**i%h**i===0)c++;if(c===k&&a*(g/h)**(k-1)<=N+1e-9)s+=a}return s},
+ ({h,e,M})=>{const N=2*h+1;let s=0;for(let a=1;a<=60;a++)for(let d=1;d<=60;d++)if(N*a+d*N*(N-1)/2===N*M&&(a+(h+e)*d)%a===0)s+=d;return s}],
+m5:[({d,k,S})=>{let s=0;for(let a=1;a<=3**k*S;a++){let v=a;for(let i=1;i<k;i++)v=v%3?v+d:v/3;if(v+(v%3?v+d:v/3)===S)s+=a}return s},
+ ({p,m,V})=>{const o=[];for(let q=p+1;q<900;q++){let a=p,b=q,s=0;for(let i=0;i<9*m+1;i++){s+=a;[a,b]=[b,Math.abs(b)-a]}if(s===V)o.push(q)}return one(o)},
+ ({m,j,D})=>{let c=0;for(let z=0;z<2**(m-1);z++){let v=0;for(let i=1;i<m;i++)v+=z>>(i-1)&1?i:-i;if(v===D&&z>>(j-1)&1)c++}return c}],
+m6:[({p,d,q})=>{let s=0;const G=R(p-3*d-1,p+2*d+1,.5);for(let i=0;i<G.length;i++)for(let j=i;j<G.length;j++)for(let k=j;k<G.length;k++){const r=[G[i],G[j],G[k]],f=x=>(x-r[0])*(x-r[1])*(x-r[2]),bad=[...new Set(r)].filter(a=>[1,-1].some(z=>Math.abs(f(a+z*1e-5+d)/f(a+z*1e-5))>5e3));if(bad.length===1&&bad[0]===p)s+=f(q)}return s},
+ ({k,s,Q})=>{const S=new Set;for(let a=-12;a<=12;a++)for(let b=-40;b<=40;b++)for(let c=-130;c<=130;c++){if(k*k+b*k+c&&a!==c)continue;const f=x=>x<0?x+a:x*x+b*x+c,g=x=>f(x)*f(x-k),h=1e-9;if(a===c||!near(g(-h),g(0),1e-5)||!near(g(k-h),g(k),1e-5))continue;const v=-b/2,m=v>=0?f(v):f(0);if(near(m,-s*s))S.add(f(Q))}return add([...S])},
+ ({a,q})=>{const F=t=>{const S=new Set;for(const x of [0,a-t,a+t])if(near(Math.abs(x*x-a*x),t*x,1e-9))S.add(Math.round(x*1e6));return S.size},z=[];for(let t=-12;t<=12;t+=.5){const v=[F(t-1e-3),F(t),F(t+1e-3)];if(new Set(v).size>1)z.push(t)}if(z.length!==3)throw Error('불연속 '+z);return z.reduce((x,t)=>x*(q-t),1)}],
+m7:[({a,m,N,q})=>{const o=[];for(const b of R(a+.5,a+9,.5)){const B=-1.5*(a+b),c=3*a*b,d=m/2-(a**3+B*a*a+c*a),f=cubic(B,c,d);if(q>b&&near(m-f(b),N+f(b)))o.push(N+f(q))}return one(o)},
+ ({B,a,c})=>{const f=cubic(3*B,c,0),d=dc(3*B,c);let n=0;const h=t=>f(t)+d(t)*(a-t);for(let k=-700;k<=700;k++)if(cross(t=>h(t)-k,-12.0137,14.0093,1500).length===3)n++;return n},
+ ({a,v,m,M,q})=>{const o=[];for(const b of R(-30,30,.5)){const c=m-3*a*a-2*b*a,d=v-(a**3+b*a*a+c*a),f=cubic(b,c,d),B=-b-2*a;if(B>a&&near(f(B),v+m*(B-a))&&near(dc(b,c)(B),M))o.push(f(q))}return one(o)}],
+m8:[({s2,k,V,q})=>{const o=[];for(const p of R(-8,8,.5))for(let i=1;i<=36;i++){const e=p+i/3,b=-1.5*(p+e),c=3*p*e,g=x=>x**3+b*x*x+c*x,K=V-s2,f=x=>g(x)+K,z=cross(x=>g(x)-g(p),e,e+20,300)[0];if(!near(z,k,1e-6))continue;const m=0<=p?f(0):0<=z?f(p):f(0);if(near(m,V))o.push(f(q))}return one(o)},
+ ({p,q,c})=>{const f=x=>3*x**4-4*(q-p)*x**3-6*p*q*x*x+c,H=t=>cross(x=>f(x)-t,-11.0131,13.0177,2500).length,o=[];const L=R(-900,40);let N=0,prev=null,mx=-1e9,mn=1e9;for(const t of L){const v=H(t),w=H(t+.5);if(v===4)N++;if(prev!==null&&prev!==w){mx=Math.max(mx,t);mn=Math.min(mn,t)}prev=w}return N+mx-mn},
+ ({k,N})=>{const f=cubic(0,-12,k);let s=0;for(let m=1;m<=N;m++)for(const v of [m,-m]){s+=cross(x=>f(x)-v,-9.0131,9.0177,1500).length;for(const e of [2,-2])if(f(e)===v)s++}return s}],
+m9:[({p,s,q})=>{const o=[];for(const b of R(-60,60,.5)){const F=(x,c)=>x**3+b*x*x+c*x,c=-((s**3-p**3)+b*(s*s-p*p))/(s-p);if(R(-14,14,.125).every(x=>(x-p)*(F(x,c)-F(p,c))>=-1e-7))o.push(3*q*q+2*b*q+c)}return one(o)},
+ ({a,b})=>{const V=[];for(const i of [0,1])for(const j of [0,1]){const f=x=>(x<a?i:j)?x*x:a*x;V.push(int(f,0,a)+int(x=>j?x*x:a*x,a,b)+(i===j?0:0))}return 6*(Math.max(...V)-Math.min(...V))},
+ ({b,k})=>{let m=1e9,al;for(const t of R(.125,3*b,.125)){const g=x=>Math.abs(3*k*(x*x-t*t)),v=t<b?int(g,0,t,200)+int(g,t,b,200):int(g,0,b,200);if(v<m-1e-9){m=v;al=t}}return m+al}],
+m10:[({a:_,K})=>{const l=K-_*_,f=x=>x**3/K+l/K*x,g=y=>{let lo=-30,hi=30;for(let i=0;i<60;i++){const m=(lo+hi)/2;f(m)<y?lo=m:hi=m}return (lo+hi)/2},z=cross(x=>f(x)-g(x),.5,29,300)[0];return 2*int(x=>Math.abs(f(x)-g(x)),0,z,3000)},
+ ({v,D,Q})=>{const o=[];for(let a=1;a<=30;a++){const b=v/3/a;if(b<=a)continue;const V=t=>3*(t-a)*(t-b),X=T=>int(V,0,T,600),d=X(a)+Math.abs(int(V,a,b,600));if(near(d-X(b),D,1e-6))o.push(X(Q))}return one(o)},
+ ({b,c})=>{const o=[];for(const m of R(-60,60,.25)){const D=9*b*b-4*(c-m);if(D<=1e-9||near(c,m))continue;const z=[0,(3*b-Math.sqrt(D))/2,(3*b+Math.sqrt(D))/2].sort((x,y)=>x-y),h=x=>x**3-3*b*x*x+(c-m)*x,A=int(x=>Math.abs(h(x)),z[0],z[1],400),B=int(x=>Math.abs(h(x)),z[1],z[2],400);if(near(A,B,1e-6))o.push(m+2*(A+B))}return one(o)}],
+m11:[({c,e,N,o})=>{const D=c+1+e;let n=0;const f=[];const go=i=>{if(i===D){n++;return}for(let v=1;v<=N;v++){if(i>0&&i<=c&&v<f[i-1])continue;if(i===c&&v%2!==o)continue;if(i>c&&v<=f[c])continue;f[i]=v;go(i+1)}};go(0);return n},
+ ({N})=>{let n=0;for(let a=1;a<N;a++)for(let b=1;a+b<N;b++)for(let c=1;a+b+c<N;c++){const v=a*b*c*(N-a-b-c);if(v%2===0&&v%8)n++}return n},
+ ({a,b,k})=>{let n=0;const t=a+b;for(let z=0;z<2**t;z++){let w=0,c=0;for(let i=0;i<t;i++){w+=z>>i&1;if(i&&(z>>i&1)!==(z>>(i-1)&1))c++}if(w===a&&c===k)n++}return n}],
+m12:[({m,k})=>{let t=0,w=0;for(let a=1;a<7;a++)for(let b=1;b<7;b++)for(let c=1;c<7;c++)if((a-b)*(b-c)*(c-a)===0){t++;const s=a+b+c;if(m?s>=k:s%k===0)w++}return frac(w/t)},
+ ({N,n,t})=>{let A=0,B=0;const go=(i,pos,k,pr)=>{if(i===n){if(pos===0){A+=pr;if(k===t)B+=pr}return}go(i+1,(pos+1)%N,k,pr/3);go(i+1,(pos+2)%N,k+1,pr*2/3)};go(0,0,0,1);return frac(B/A)},
+ ({n,A,B})=>{const E=[(a,b)=>(a+b)%2===0,(a,b)=>(a+b)%2===1,(a,b)=>a*b%2===0];let t=0,w=0;for(let a=1;a<=n;a++)for(let b=a+1;b<=n;b++)for(let c=1;c<=n;c++)for(let d=c+1;d<=n;d++){if(c===a||c===b||d===a||d===b||!E[B](c,d))continue;t++;if(E[A](a,b))w++}return frac(w/t)}],
+m13:[({c,z,y,v})=>{const o=[];for(let s=.5;s<=20;s+=.5)for(const m1 of R(c-40,c-.25,.25)){const m2=2*c-m1;if(near(cdf((c-m1)/s)-.5,.5-UP[z],1e-4)&&near(1-cdf((v-m2)/s),UP[y],1e-4))o.push(m2+s)}return one(o)},
+ ({N,i,j})=>{const L=[...Array(i).fill(0),...Array(j).fill(2),...Array(N-i-j).fill(4)];let n=0;for(const a of L)for(const b of L)if((a+b)/2===2)n++;return frac(n/N/N)},
+ ({m,s,A,M,S,B,z})=>{const a=[],b=[];for(let n=1;n<=60;n++){if(near(1-cdf((A-m)/(s/Math.sqrt(n))),UP[z],1e-4))a.push(n);if(near(cdf((B-M)/(S/Math.sqrt(n))),UP[z],1e-4))b.push(n)}return one(a)+one(b)}]};

@@ -2,7 +2,7 @@
 import K0 from './korean.js';import M0 from './math.js';import H0 from './math-hard.js';import E0 from './english.js';import S0 from './social.js';import C0 from './science.js';import W0 from './words.js';
 import ka from './more/kor-a.js';import kb from './more/kor-b.js';import kc from './more/kor-c.js';import kd from './more/kor-d.js';import ke from './more/kor-e.js';
 import ea from './more/eng-a.js';import eb from './more/eng-b.js';import ec from './more/eng-c.js';
-import sci from './more/sci.js';import soc from './more/soc.js';import base from './more/math-base.js';import ma from './more/math-a.js';import mb from './more/math-b.js';import W1 from './more/words.js';
+import sci from './more/sci.js';import soc from './more/soc.js';import base from './more/math-base.js';import ma from './more/math-a.js';import mb from './more/math-b.js';import W1 from './more/words.js';import TOP from './more/math-top.js';
 const X={...ka,...kb,...kc,...kd,...ke,...ea,...eb,...ec,...sci,...soc,...ma,...mb};
 /** 앞 문항을 늘려 쓴 단원은 통째로 바꾸고, 나머지는 뒤에 붙인다 */
 const NEW=new Set(['e1','e2','e3','e4','e6']);
@@ -14,4 +14,6 @@ export const M=[...base.map(u=>({...u,base:true})),...join(M0,'m')];
 const LAB={b6:'line,quad',b8:'pyth',b10:'circ',m2:'explog',m10:'area',m13:'normal',k4:'wave',c4:'plate',c6:'osmosis',s7:'market',s9:'pop'};
 for(const L of [K,M,E,S,C])for(const u of L)if(LAB[u.id])u.lab=[u.lab,LAB[u.id]].filter(Boolean).join();
 export const H={};for(const id in H0)H[id]=[...H0[id],...(X[id]?.hard||[])];
+/** 시험지 뒤쪽 4점형 */
+export {TOP};
 export const W=[...W0,...W1];

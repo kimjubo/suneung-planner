@@ -10,7 +10,9 @@ const IMG=n=>new URL('./img/'+n,import.meta.url).href;
 const FONT='https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 /** $수식$은 MathML로, 나머지는 글자로 */
-const rich=s=>String(s).split(/(\$\$[^$]+\$\$|\$[^$]+\$)/).map(p=>{if(p[0]!=='$'||p.length<3)return esc(p).replace(/(^|[^_])__([^_]+)__(?!_)/g,'$1<u>$2</u>').replace(/\n/g,'<br>');const d=p.startsWith('$$');try{return (d?'<span class="disp">':'')+katex.renderToString(p.replace(/^\$+|\$+$/g,''),{output:'mathml',displayMode:d,throwOnError:true})+(d?'</span>':'')}catch{return esc(p)}}).join('');
+/** 긴 식은 등호 앞에서 나눠 좁은 화면에서도 줄이 바뀌게 한다 */
+const cut=s=>s.replace(/(\$\$[^$]+\$\$)|\$([^$]{45,})\$/g,(m,d,t)=>{if(d||/\\left|\\begin/.test(t))return m;let n=0,o='';for(const c of t){if('{(['.includes(c))n++;if('})]'.includes(c))n--;o+=c==='='&&!n&&o?'$ $=':c}return `$${o}$`});
+const rich=s=>cut(String(s)).replace(/\n?(\$\$[^$]+\$\$)\n?/g,'$1').split(/(\$\$[^$]+\$\$|\$[^$]+\$)/).map(p=>{if(p[0]!=='$'||p.length<3)return esc(p).replace(/(^|[^_])__([^_]+)__(?!_)/g,'$1<u>$2</u>').replace(/\n/g,'<br>');const d=p.startsWith('$$');try{return (d?'<span class="disp">':'')+katex.renderToString(p.replace(/^\$+|\$+$/g,''),{output:'mathml',displayMode:d,throwOnError:true})+(d?'</span>':'')}catch{return esc(p)}}).join('');
 
 /** 쉬운 설명은 필요한 단원 묶음만 불러온다. 못 불러오면 원래 개념 정리를 보여 준다 */
 const easy=async id=>{const f=EASY[id];try{return f&&(await f()).default[id]}catch{return null}};
@@ -99,7 +101,7 @@ u{text-underline-offset:5px;text-decoration-thickness:2px}
 .card h1{font-size:clamp(26px,4.4cqi,38px)}.notes details>p,.notes details>div{padding:0 0 16px;overflow-x:auto}
 .en{font-family:Georgia,"Times New Roman",serif;font-size:18px;word-break:normal}
 .q{font-size:19px;font-weight:600;line-height:1.75;overflow-x:auto;overflow-y:hidden;padding-block:4px}
-.disp{display:block;overflow-x:auto;padding:8px 0}
+.disp{display:block;overflow-x:auto;padding:8px 0}@container(max-width:520px){.disp{font-size:.74em}}
 math{font-size:1.08em;font-family:"Cambria Math","STIX Two Math","Noto Sans Math",math}
 .ch{display:grid;gap:4px;margin:16px 0}
 .ch button{display:grid;grid-template-columns:22px minmax(0,1fr);gap:14px;align-items:center;text-align:left;font-weight:400;border:0;padding:8px 6px;min-height:48px}
@@ -183,9 +185,9 @@ export class SuneungGame extends HTMLElement{
   `<main class="in"><div class="hub"><section><h2>${G.end?'오늘은 뭘 할까?':(G.turn%2?'이번 주말, ':'이번 주, ')+'뭘 할까?'}</h2><div class="sub5">${Object.entries(X.SUBJ).map(([k,s])=>{const u=X.UNITS[X.next(G,k)],p=X.power(G,k);return `<button data-a="study|${u.id}" ${can?'':'disabled'}><strong>${s.n}</strong><span>${u.t}${G.focus[u.id]?'<br><span class="small" style="color:var(--red)">기출에서 틀린 단원</span>':G.m[u.id]?'<br><span class="small sub">다시 하기</span>':''}</span><span class="m">실력 ${p}<span class="meter"><i style="width:${p}%"></i></span></span></button>`}).join('')}</div>
   ${Q.measured(G).length?'':'<p class="note" style="margin-top:20px"><b>아직 네 등급을 안 쟀어.</b> 지금 어디쯤인지 알아야 뭘 먼저 할지 정할 수 있어.</p>'}<div class="cmds"><button class="${Q.measured(G).length?'':'go'}" data-a="diag">내 등급 재기<small>${Q.measured(G).length?Q.measured(G).map(k=>`${X.SUBJ[k].n} ${G.diag[k].g}`).join(', ')+'등급쯤':'2027 수능 풀고 채점하기'}</small></button><button data-a="mock">실전 모의고사<small>${G.run.k?'풀던 시험이 있어':'진짜 문항 수와 시간으로'}</small></button><button data-a="past" ${can?'':'disabled'}>기출 방<small>공식 기출을 시간 재고 풀기</small></button><button data-a="review" ${dn&&can?'':'disabled'}>오답노트 ${dn}개<small>${dn?'오늘 다시 볼 문제':'오늘은 비었어'}</small></button><button data-a="walk">시장 한 바퀴<small>의지가 오르고 친해져</small></button><button data-a="rest">푹 쉬기<small>체력이 돌아와</small></button></div></section>
   <aside><ul>${[['체력',G.hp],['의지',G.will]].map(([n,v])=>`<li><span>${n}<b>${v}</b></span><span class="meter ${v<30?'low':''}"><i style="width:${v}%"></i></span></li>`).join('')}</ul>
-  <div class="links"><button data-a="map">전체 과정표<small>${Object.keys(G.m).length}/${Object.keys(X.UNITS).length}단원</small></button><button data-a="words">영어 낱말<small>${Object.values(G.wd).filter(x=>x.b>0).length}/${W.length}</small></button><button data-a="cast">선생님들</button><button data-a="title">첫 화면</button></div>
+  <div class="links"><button data-a="map">전체 과정표<small>${Object.keys(G.m).length}/${Object.keys(X.UNITS).length}단원</small></button><button data-a="top4">수학 4점 훈련<small>${Object.keys(G.seen).filter(k=>/^m\d+:t:/.test(k)).length}/${X.ids('m').reduce((a,u)=>a+X.UNITS[u].top.length,0)}유형</small></button><button data-a="words">영어 낱말<small>${Object.values(G.wd).filter(x=>x.b>0).length}/${W.length}</small></button><button data-a="cast">선생님들</button><button data-a="title">첫 화면</button></div>
   <p class="small sub">${esc(G.name)}의 목표: ${esc(G.goal)||'아직 정하지 않음'}</p></aside></div></main>`,
-  {study:u=>this.lesson(u,true),past:()=>this.past(),diag:()=>Q.diag(this,G,KIT),mock:()=>Q.mock(this,G,KIT),review:()=>this.review(),walk:()=>this.walk(),rest:()=>{X.act(G,'rest');this.save();this.hub(['gu','잘 쉬었나. 쉬는 것도 공부에 들어간다.'])},map:()=>this.map(),words:()=>this.words(),cast:()=>this.cast(),title:()=>this.title_()});}
+  {study:u=>this.lesson(u,true),past:()=>this.past(),diag:()=>Q.diag(this,G,KIT),mock:()=>Q.mock(this,G,KIT),review:()=>this.review(),walk:()=>this.walk(),rest:()=>{X.act(G,'rest');this.save();this.hub(['gu','잘 쉬었나. 쉬는 것도 공부에 들어간다.'])},map:()=>this.map(),top4:()=>this.top4(),words:()=>this.words(),cast:()=>this.cast(),title:()=>this.title_()});}
  walk(){const G=this.#G,L=Object.keys(CAST).sort((a,b)=>(G.bond[a]||0)-(G.bond[b]||0)),w=L[0];X.act(G,'walk');X.bond(G,w,2);this.save();
   const P={gu:'시장 불 꺼지기 전에 한 바퀴 돌자. 셔터 내린 집이 몇인지 세어 봤나?',pyo:'여기 바닥, 제가 깔았어요. 스무 해째 안 들떴습니다.',mun:'밤공기에도 소리가 있어요. 오늘은 바람이 진행을 맡았네요.',oh:'저 가로등, 등대 같지 않아? 길 잃으면 저거 보고 와.',no:'저 오토바이 소리 들려? 셋째 실린더가 아프대.',ji:'막차 보내고 오는 길이에요. 한 정거장만 같이 걸을까요?'};
   this.script([[w,P[w]]],()=>this.hub(),{bg:'arcade',cap:'시장 골목'});}
@@ -198,7 +200,7 @@ export class SuneungGame extends HTMLElement{
   ${n.length?`<h2>개념 정리</h2><p class="sub">하나씩 눌러서 봐. 한 장에 하나만 나와.</p><div class="menu">${n.map(([h],i)=>`<button data-a="card|${i}"><span>${rich(h)}</span><small>${seen[i]?'봤어':''}</small></button>`).join('')}</div>`:''}
   <p class="pit"><b>자주 틀리는 곳</b><br>${rich(E?.pit||u.pit)}</p>
   <div class="notes"><details><summary><span>시험 직전에 볼 요약</span></summary><div class="lesson">${u.lesson.map(t=>`<p>${rich(t)}</p>`).join('')}<p class="sub small">배우는 목표: ${u.goal}${u.code?`<br>교육과정 성취기준 ${u.code}`:''}</p></div></details></div><div id="labs"></div>
-  <div class="bar">${L.map(([t,k],i)=>`<button ${i?'':'class="go"'} data-a="go|${k}">${t}</button>`).join('')}${u.base?`<button class="txt" data-a="skip">${this.#G.skip?.[uid]?'다시 과정에 넣기':'이미 아는 단원이라 건너뛰기'}</button>`:''}</div></section></main>`,{back:leave,card:i=>this.card(uid,game,+i),go:k=>this.quiz(X.session(this.#G,uid,+k),u.t,res=>this.after(uid,res,game)),skip:()=>{const s=this.#G.skip??={};s[uid]?delete s[uid]:s[uid]=1;this.save();leave()}});
+  <div class="bar">${L.map(([t,k],i)=>`<button ${i?'':'class="go"'} data-a="go|${k}">${t}</button>`).join('')}${u.top.length?'<button data-a="top">4점 문제 3개</button>':''}${u.base?`<button class="txt" data-a="skip">${this.#G.skip?.[uid]?'다시 과정에 넣기':'이미 아는 단원이라 건너뛰기'}</button>`:''}</div></section></main>`,{back:leave,card:i=>this.card(uid,game,+i),go:k=>this.quiz(X.session(this.#G,uid,+k),u.t,res=>this.after(uid,res,game)),top:()=>this.quiz(X.tops(this.#G,uid),u.t,res=>this.after(uid,res,game)),skip:()=>{const s=this.#G.skip??={};s[uid]?delete s[uid]:s[uid]=1;this.save();leave()}});
   (u.lab||'').split(',').filter(Boolean).forEach(k=>{const d=document.createElement('div');d.innerHTML=`<h2>${LABS[k].t}</h2><div></div>`;e.querySelector('#labs').append(d);LABS[k].mount(d.lastElementChild)});
   if(at!=null)e.querySelector(`[data-a="card|${at}"]`)?.focus()}
  /** 개념 한 장: 한 줄 설명, 그림, 쉬운 풀이, 예, 기억할 것 */
@@ -215,25 +217,25 @@ export class SuneungGame extends HTMLElement{
  /** 문제 풀이. quiet면 끝난 뒤에 한꺼번에 채점한다 */
  quiz(idl,name,done,quiet=false){const L=idl.map(X.item).filter(Boolean),R=[];let i=0,sel=null,last='',top=0;const t0=Date.now();
   if(!L.length)return this.hub();
-  const show=()=>{const it=L[i],u=X.UNITS[it.unit],en=it.sub==='e',long=(it.s||'').length>600,same=long&&it.s===last;top=this.#el.querySelector('.rd')?.scrollTop||0;last=it.s||'';sel=null;
-   const e=this.view(`<main class="in"><section class="study ${long?'wide':''}"><div class="head"><div><h2>${esc(name)}</h2><p class="small sub">${i+1} / ${L.length}, ${X.SUBJ[it.sub].n} ${u.t}${it.hard?', 고난도':''}, <span id="el">0:00</span></p></div><div class="prog" aria-hidden="true">${L.length>10?'':L.map((_,j)=>`<i class="${j<i?(quiet?'n':R[j].ok?'o':'x'):''}"></i>`).join('')}</div></div>
+  const show=()=>{const it=L[i],u=X.UNITS[it.unit],en=it.sub==='e',long=(it.s||'').length>600,same=long&&it.s===last;top=this.#el.querySelector('.rd')?.scrollTop||0;last=it.s||'';sel=null;let hinted=false;
+   const e=this.view(`<main class="in"><section class="study ${long?'wide':''}"><div class="head"><div><h2>${esc(name)}</h2><p class="small sub">${i+1} / ${L.length}, ${X.SUBJ[it.sub].n} ${u.t}${it.top?', 4점':it.hard?', 고난도':''}, <span id="el">0:00</span></p></div><div class="prog" aria-hidden="true">${L.length>10?'':L.map((_,j)=>`<i class="${j<i?(quiet?'n':R[j].ok?'o':'x'):''}"></i>`).join('')}</div></div>
    ${it.img?`<img class="pic" src="${IMG(it.img+'.jpg')}" alt="${esc(it.alt)}" width="672" height="384">`:''}
    ${it.say?`<div class="bar"><button data-a="play">듣기</button><button class="txt" data-a="slow">천천히 듣기</button><button class="txt" data-a="scr">대본 보기</button></div><p class="small sub" id="sm" role="status"></p><div class="passage en" id="scr" lang="en" hidden>${it.say.map(([w,t])=>`<p><b>${w}</b> ${esc(t)}</p>`).join('')}</div>`:''}
    ${long?`<div class="split"><div class="rd" tabindex="0" role="region" aria-label="지문">${read(it)}</div><div class="qa">`:read(it)}
    <div class="q">${rich(it.q)}</div>${table(it.tbl,it.cap)}${fig(it)}
    ${it.c?`<div class="ch">${it.c.map((c,j)=>`<button data-a="pick|${j}" aria-pressed="false"><i>${j+1}</i><span ${/^[A-Za-z(]/.test(c)?'class="en"':''}>${rich(c)}</span></button>`).join('')}</div>`:`<div class="num"><label><span class="small">답(정수)</span><input type="text" inputmode="numeric" id="ans" autocomplete="off"></label></div>`}
-   <div class="bar" id="act"><button class="go" data-a="ok">${quiet?'다음':'채점하기'}</button><button class="txt" data-a="dk">모르겠어</button></div><div id="fb" role="status"></div>${long?'</div><button class="jump" data-a="jump">지문 보기</button></div>':''}</section></main>`,
+   <div class="bar" id="act"><button class="go" data-a="ok">${quiet?'다음':'채점하기'}</button>${it.hint&&!quiet?'<button data-a="hint">첫 단추 보기</button>':''}<button class="txt" data-a="dk">모르겠어</button></div><div id="ht" role="status"></div><div id="fb" role="status"></div>${long?'</div><button class="jump" data-a="jump">지문 보기</button></div>':''}</section></main>`,
    {jump:b=>{const q=e.querySelector('.q'),on=q.getBoundingClientRect().top<innerHeight*.75;(on?e.querySelector('.rd'):q).scrollIntoView({block:'start'});b.textContent=on?'문제 보기':'지문 보기'},pick:j=>{sel=+j;e.querySelectorAll('.ch button').forEach((b,x)=>b.setAttribute('aria-pressed',x===sel))},
-    ok:()=>{const v=it.c?sel:e.querySelector('#ans').value;if(v===null||v===''){e.querySelector('#fb').textContent='답을 먼저 골라 줘.';return}check(X.grade(it,v))},dk:()=>check(false),
+    ok:()=>{const v=it.c?sel:e.querySelector('#ans').value;if(v===null||v===''){e.querySelector('#fb').textContent='답을 먼저 골라 줘.';return}check(X.grade(it,v))},dk:()=>check(false),hint:b=>{hinted=true;b.remove();e.querySelector('#ht').innerHTML=`<p class="note">${rich(it.hint)}<br><span class="small sub">첫 단추를 보고 맞힌 문제는 내일 오답노트에서 다시 풀어.</span></p>`},
     play:()=>say(1),slow:()=>say(.75),scr:()=>{e.querySelector('#scr').hidden=false},next:()=>{++i<L.length?show():done(R)}});
    const el=e.querySelector('#el'),tick=()=>{const s=Math.round((Date.now()-t0)/1e3);el.textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};tick();this.tm=setInterval(tick,1000);
    if(same){e.querySelector('.rd').scrollTop=top;if(this.clientWidth<940)e.querySelector('.q').scrollIntoView({block:'start'})}
    const a=e.querySelector('#ans');if(a)a.onkeydown=k=>{if(k.key==='Enter'&&!a.disabled)e.querySelector('[data-a=ok]').click()};
    const say=async r=>{const m=e.querySelector('#sm');m.textContent='재생 중';try{await this.spk.speak(it.say,r,w=>{if(m.isConnected)m.textContent=w[0]==='W'?'여자가 말하는 중':'남자가 말하는 중'});if(m.isConnected)m.textContent=''}catch{if(m.isConnected){m.textContent='이 기기에서 영어 음성을 낼 수 없어서 대본을 열었어.';e.querySelector('#scr').hidden=false}}};
-   const check=ok=>{R.push({id:it.id,ok});if(quiet){++i<L.length?show():done(R);return}
+   const check=ok=>{R.push({id:it.id,ok,...(hinted?{hint:1}:{})});if(quiet){++i<L.length?show():done(R);return}
     this.spk?.stop?.();e.querySelector('#act').remove();if(a)a.disabled=true;e.querySelector('#scr')?.removeAttribute('hidden');
     e.querySelectorAll('.ch button').forEach((b,x)=>{b.disabled=true;if(x===it.a){b.classList.add('right');b.setAttribute('aria-label','정답: '+b.textContent)}});
-    e.querySelectorAll('.prog i')[i].className=ok?'o':'x';
+    const dot=e.querySelectorAll('.prog i')[i];if(dot)dot.className=ok?'o':'x';
     e.querySelector('#fb').innerHTML=`<div class="fb"><p class="mk">${ok?'맞았어':'틀렸어'}</p>${it.c?`<p>정답은 ${it.a+1}번.</p>`:`<p>정답은 <b>${it.n}</b></p>`}<p>${rich(it.why)}</p><div class="bar"><button class="go" data-a="next">${i+1<L.length?'다음 문제':'결과 보기'}</button></div></div>`;
     e.querySelector('[data-a=next]').focus({preventScroll:true});e.querySelector('#fb').scrollIntoView({block:'nearest'})};
   };show();}
@@ -271,6 +273,11 @@ export class SuneungGame extends HTMLElement{
     this.hub(['gu',us.length?`적었다. ${X.UNITS[us[0]].t}부터 수업을 다시 듣자. 과목 목록 맨 앞에 올려 뒀어.`:'적었다. 진짜 시험지를 상대한 날은 장부에 별표를 친다.'])}});
   e.querySelector('#sb').onchange=ev=>{k=ev.target.value;show()}};show();}
 
+ /** 수학 4점 훈련 */
+ top4(){const G=this.#G,U=X.ids('m').map(u=>X.UNITS[u]).filter(u=>u.top.length),run=u=>this.quiz(X.tops(G,u,u?3:5),'수학 4점 훈련',res=>{X.record(G,res);X.bond(G,'pyo',1);this.save();const n=res.filter(r=>r.ok).length;
+   this.view(`<main class="in"><section class="study"><h1>${res.length}문제 중 ${n}개 맞음</h1>${res.some(r=>r.hint)?'<p>첫 단추를 본 문제는 내일 오답노트에서 다시 나와.</p>':''}${n<res.length?'<p>틀린 문제도 오답노트에 넣었어. 풀이를 보기 전에 어디서 막혔는지 한 줄만 적어 둬.</p>':''}${n<res.length?`<h2>틀린 문제</h2>${res.filter(r=>!r.ok).map(r=>{const it=X.item(r.id);return `<details><summary><span>${X.UNITS[it.unit].t}</span></summary><div class="q">${rich(it.q)}</div>${table(it.tbl,it.cap)}<p>정답: <b>${it.n}</b></p><p>${rich(it.why)}</p></details>`}).join('')}`:''}<div class="bar"><button class="go" data-a="more">더 풀기</button><button data-a="hub">교실로</button></div></section></main>`,{more:()=>this.top4(),hub:()=>this.hub()})});
+  this.view(`<main class="in"><section class="study"><div class="head"><h1>수학 4점 훈련</h1><button data-a="back">나가기</button></div><p>조건을 풀고 경우를 나눠야 하는 문제야. 대부분 쉬운 4점 수준이고, 가장 어려운 22번이나 30번 수준은 없어. 그건 기출로 연습해. 한 문제에 10분까지는 혼자 버텨 봐. 그래도 안 되면 첫 단추를 봐.</p><div class="bar"><button class="go" data-a="mix">골고루 5문제</button></div>
+  <h2>단원 골라 풀기</h2><ul class="units wide3">${U.map(u=>`<li><span>${u.t}</span><span class="small">${u.top.filter((_,i)=>G.seen[`${u.id}:t:${i}`]).length}/${u.top.length}유형 풀어 봄</span><button data-a="u|${u.id}">3문제</button></li>`).join('')}</ul><p class="small sub">풀 때마다 숫자가 바뀌어. 쉬운 문제에서 자꾸 막히는 단원은 수업부터 다시 들어.</p></section></main>`,{back:()=>this.hub(),mix:()=>run(null),u:u=>run(u)});}
  words(){const G=this.#G,L=X.words(G,W);let i=0,n=0;if(!L.length)return this.hub(['oh','오늘 볼 낱말은 다 봤어. 내일 다시 출항하자.']);
   const show=()=>{const x=L[i],e=this.view(`<main class="in"><section class="study"><div class="head"><p class="sub">영어 낱말 ${i+1} / ${L.length}</p><button data-a="back">나가기</button></div><h1 lang="en" style="font-family:Georgia,serif;font-weight:700">${x.w}</h1><div class="bar"><button data-a="snd">발음 듣기</button></div><div class="ch">${x.c.map((c,j)=>`<button data-a="p|${j}"><i>${j+1}</i><span>${c}</span></button>`).join('')}</div><div id="fb" role="status"></div></section></main>`,
    {back:()=>this.hub(),snd:()=>this.spk.speak([['W',x.w]]).catch(()=>{e.querySelector('#fb').textContent='이 기기에서 영어 음성을 낼 수 없어.'}),
